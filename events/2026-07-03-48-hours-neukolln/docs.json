@@ -1,0 +1,40 @@
+{
+  "layout": "flow",
+  "blocks": [
+    {
+      "kind": "photo",
+      "src": "1000035435.webp",
+      "w": 1600,
+      "h": 1067,
+      "credit": "Jared @wooehmoeh"
+    },
+    {
+      "kind": "photo",
+      "src": "1000035416.webp",
+      "w": 1600,
+      "h": 1067,
+      "credit": "Jared @wooehmoeh"
+    },
+    {
+      "kind": "photo",
+      "src": "1000035452.webp",
+      "w": 1600,
+      "h": 1067,
+      "credit": "Jared @wooehmoeh"
+    },
+    {
+      "kind": "photo",
+      "src": "1000035489.webp",
+      "w": 1600,
+      "h": 901,
+      "caption": "installation loadout"
+    },
+    {
+      "kind": "photo",
+      "src": "1000035501.webp",
+      "w": 1600,
+      "h": 901,
+      "caption": "Berlin after"
+    }
+  ]
+}
