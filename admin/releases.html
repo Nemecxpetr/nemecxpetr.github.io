@@ -132,7 +132,15 @@
       display: inline-flex; align-items: center; margin: 0; cursor: pointer;
       color: var(--fg); font-size: 14px; min-height: 36px; padding: 6px 10px;
       border: 1px solid var(--hairline); border-radius: 2px; background: var(--card);
+      position: relative; overflow: hidden;
     }
+    /* not display:none: some phone browsers don't hand over the picked files then */
+    label.filebtn input[type="file"] {
+      position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0;
+    }
+    /* messages while the documentation dialog covers the page */
+    #docs-status { flex-basis: 100%; max-width: none; margin: 0 0 4px; }
+    dialog .savebar { flex-wrap: wrap; }
     .budget { font-size: 13px; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--hairline); }
     .budget p { margin: 4px 0; }
     .warn { color: #b26a00; }
@@ -162,7 +170,9 @@
       <p class="hint">
         Make a fine-grained token at
         <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>:
-        repository access <b>only nemecxpetr.github.io</b>, permission <b>Contents: Read and write</b>.
+        Repository access: <b>Only select repositories → nemecxpetr.github.io</b>.
+        Permissions: <b>+ Add permissions → Contents</b>, then switch its access from Read-only to <b>Read and write</b>
+        (Metadata: Read-only gets added by itself). Nothing else.
         It is saved only in this browser (do it once per phone / computer).
       </p>
       <input type="password" id="gh-token" autocomplete="off" spellcheck="false" placeholder="github_pat_…" />
@@ -279,13 +289,13 @@
         <div id="d-blocks"></div>
 
         <div class="addbar">
-          <label class="filebtn">+ photos<input type="file" id="d-photos" accept="image/*" multiple hidden /></label>
+          <label class="filebtn">+ photos<input type="file" id="d-photos" accept="image/*" multiple /></label>
           <button type="button" class="small" data-add="note">+ note</button>
           <button type="button" class="small" data-add="video">+ video link</button>
           <button type="button" class="small" data-add="audio">+ audio link</button>
           <button type="button" class="small" data-add="link">+ link</button>
           <button type="button" class="small" data-add="embed">+ embed</button>
-          <label class="filebtn">+ file<input type="file" id="d-file" hidden /></label>
+          <label class="filebtn">+ file<input type="file" id="d-file" /></label>
         </div>
         <div class="hint">Photos are resized here (longest side 1600 px) and their location data is removed. Videos and recordings: upload to YouTube / Vimeo / SoundCloud / Google Drive and add the link.</div>
 
@@ -293,6 +303,7 @@
       </div>
 
       <div class="savebar">
+        <div id="docs-status" class="status" role="status"></div>
         <button type="button" data-close-docs>cancel</button>
         <button type="submit" class="primary" id="d-save" disabled>save</button>
       </div>
@@ -332,18 +343,25 @@
     let statusTimer = null;
     function setStatus(text, kind = "", sticky = false, link = null) {
       clearTimeout(statusTimer);
-      statusEl.textContent = text;
-      if (link) {
-        const a = document.createElement("a");
-        a.href = link.href;
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.textContent = link.text;
-        statusEl.append(" ", a);
+      // while the documentation dialog is open it covers the page: show the message in it too
+      const dialogOpen = $("dlg-docs").open;
+      const targets = dialogOpen ? [statusEl, $("docs-status")] : [statusEl];
+      for (const el of targets) {
+        el.textContent = text;
+        if (link) {
+          const a = document.createElement("a");
+          a.href = link.href;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = link.text;
+          el.append(" ", a);
+        }
+        el.className = `status show ${kind}`;
       }
-      statusEl.className = `status show ${kind}`;
-      if (!sticky) statusTimer = setTimeout(() => { statusEl.className = "status"; }, 4000);
+      if (!dialogOpen) $("docs-status").className = "status";
+      if (!sticky) statusTimer = setTimeout(() => { for (const el of targets) el.className = "status"; }, 4000);
     }
+    const clearStatus = () => { statusEl.className = "status"; $("docs-status").className = "status"; };
 
     // ---------------------------------------------------------------- firebase
     let app, db, auth, dbApi, authApi;
@@ -1012,46 +1030,68 @@
     const MEDIA_HINT = "video/audio files don't go into the repo. Upload it (YouTube, Vimeo, SoundCloud, Google Drive) and add it as a link.";
 
     async function addPhotos(files) {
+      if (!files.length) {
+        setStatus("No photos came through from the picker. Try again, or pick them from Files instead of Photos.", "err", true);
+        return;
+      }
       let last = null;
-      for (const file of files) {
+      let added = 0;
+      for (const [n, file] of files.entries()) {
         if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); continue; }
-        setStatus(`processing ${file.name}…`, "", true);
+        setStatus(`processing photo ${n + 1} of ${files.length}…`, "", true);
         try {
           const { blob, ext, w, h } = await processPhoto(file);
           const name = uniqueName(stemOf(file.name), ext);
           const url = URL.createObjectURL(blob);
           last = addBlock("photo", { src: name, _thumb: url, w, h });
           newFiles.set(last.dataset.uid, { name, blob, size: blob.size, url });
+          added += 1;
         } catch (error) {
-          alert(`${file.name}: ${error.message}`);
+          alert(`${file.name || "photo"}: ${error && error.message ? error.message : error}`);
         }
       }
-      statusEl.className = "status";
+      if (added) setStatus(`${added} photo(s) added. They go to GitHub when you tap save.`, "ok", true);
+      else clearStatus();
       renderBudget();
       if (last) last.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
-    $("d-photos").addEventListener("change", (event) => {
-      const files = [...event.target.files];
-      event.target.value = "";
-      addPhotos(files);
+    $("d-photos").addEventListener("change", async (event) => {
+      const input = event.target;
+      const files = [...(input.files || [])];
+      try {
+        await addPhotos(files);
+      } catch (error) {
+        setStatus(`Adding photos failed: ${error && error.message ? error.message : error}`, "err", true);
+      } finally {
+        input.value = ""; // only now: some browsers drop the picked files when it's cleared earlier
+      }
     });
 
-    $("d-file").addEventListener("change", (event) => {
-      const file = event.target.files[0];
-      event.target.value = "";
-      if (!file) return;
-      if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); return; }
-      if (/^image\//.test(file.type) && confirm("This is an image. Add it as a (resized) photo? Cancel keeps the original file as a download.")) {
-        addPhotos([file]);
-        return;
+    $("d-file").addEventListener("change", async (event) => {
+      const input = event.target;
+      const file = input.files && input.files[0];
+      try {
+        if (!file) return;
+        if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); return; }
+        if (/^image\//.test(file.type) && confirm("This is an image. Add it as a (resized) photo? Cancel keeps the original file as a download.")) {
+          await addPhotos([file]);
+          return;
+        }
+        if (file.size > LIMITS.fileMax) { alert(`${file.name} is ${fmtMB(file.size)}; the limit is ${fmtMB(LIMITS.fileMax)}. Host it elsewhere and add a link.`); return; }
+        // copy it into memory now: a phone may not let us read the picked file later, at save time
+        const blob = new Blob([await file.arrayBuffer()], { type: file.type || "application/octet-stream" });
+        const ext = ((file.name.match(/\.([a-z0-9]{1,8})$/i) || [])[1] || "bin").toLowerCase();
+        const name = uniqueName(stemOf(file.name), ext);
+        const div = addBlock("file", { src: name, label: stemOf(file.name) }, { scroll: true });
+        newFiles.set(div.dataset.uid, { name, blob, size: blob.size, url: "" });
+        renderBudget();
+        setStatus(`${file.name} added. It goes to GitHub when you tap save.`, "ok", true);
+      } catch (error) {
+        setStatus(`Adding the file failed: ${error && error.message ? error.message : error}`, "err", true);
+      } finally {
+        input.value = "";
       }
-      if (file.size > LIMITS.fileMax) { alert(`${file.name} is ${fmtMB(file.size)}; the limit is ${fmtMB(LIMITS.fileMax)}. Host it elsewhere and add a link.`); return; }
-      const ext = ((file.name.match(/\.([a-z0-9]{1,8})$/i) || [])[1] || "bin").toLowerCase();
-      const name = uniqueName(stemOf(file.name), ext);
-      const div = addBlock("file", { src: name, label: stemOf(file.name) }, { scroll: true });
-      newFiles.set(div.dataset.uid, { name, blob: file, size: file.size, url: "" });
-      renderBudget();
     });
 
     /** The editor's blocks, in order. */
