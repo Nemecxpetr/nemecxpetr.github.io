@@ -107,35 +107,115 @@ export function mergeIntoReleasesText(text, entries) {
   const added = [];
 
   for (const { id, item } of todo) {
-    const { arrayEnd, elements } = scanTopLevel(text);
-    const parsed = elements.map((el) => {
-      try { return JSON.parse(text.slice(el.start, el.end)); } catch { return null; }
-    });
-    const date = String(item.date || "");
-    // before the first entry that is older; entries on the same day stay above the new one
-    let target = parsed.findIndex((p) => p && typeof p.date === "string" && p.date < date);
-    const indent = elements.length ? lineIndentAt(text, elements[target >= 0 ? target : elements.length - 1].start) : "  ";
     const entry = toFileEntry(id, item);
     if (!entry.id || takenIds.has(entry.id)) entry.id = makeReleaseId(entry, takenIds);
     takenIds.add(entry.id);
-    const ordered = toFileEntry(id, entry);
-    const body = formatValue(ordered, indent).split("\n").join(eol);
-
-    if (!elements.length) {
-      const arrayStart = text.indexOf("[");
-      text = `${text.slice(0, arrayStart + 1)}${eol}${indent}${body}${eol}${text.slice(arrayEnd)}`;
-    } else if (target >= 0) {
-      const pos = elements[target].start;
-      text = `${text.slice(0, pos)}${body},${eol}${indent}${text.slice(pos)}`;
-    } else {
-      const pos = elements[elements.length - 1].end;
-      text = `${text.slice(0, pos)},${eol}${indent}${body}${text.slice(pos)}`;
-    }
+    text = insertEntryText(text, toFileEntry(id, entry), eol);
     added.push(id);
   }
 
   JSON.parse(text.replace(/^﻿/, "")); // never commit a broken file
   return { text, added };
+}
+
+/** Insert one (already key-ordered) entry by date: the file is newest first, and entries on the
+ *  same day stay above the new one. */
+function insertEntryText(text, entry, eol = text.includes("\r\n") ? "\r\n" : "\n") {
+  const { arrayEnd, elements } = scanTopLevel(text);
+  const parsed = elements.map((el) => {
+    try { return JSON.parse(text.slice(el.start, el.end)); } catch { return null; }
+  });
+  const date = String(entry.date || "");
+  const target = parsed.findIndex((p) => p && typeof p.date === "string" && p.date < date);
+  const indent = elements.length ? lineIndentAt(text, elements[target >= 0 ? target : elements.length - 1].start) : "  ";
+  const body = formatValue(entry, indent).split("\n").join(eol);
+  if (!elements.length) {
+    const arrayStart = text.indexOf("[");
+    return `${text.slice(0, arrayStart + 1)}${eol}${indent}${body}${eol}${text.slice(arrayEnd)}`;
+  }
+  if (target >= 0) {
+    const pos = elements[target].start;
+    return `${text.slice(0, pos)}${body},${eol}${indent}${text.slice(pos)}`;
+  }
+  const pos = elements[elements.length - 1].end;
+  return `${text.slice(0, pos)},${eol}${indent}${body}${text.slice(pos)}`;
+}
+
+/** Cut element `k` out of the array text, with the comma that separates it. */
+function removeElementText(text, elements, k) {
+  if (elements.length === 1) {
+    return text.slice(0, elements[0].start).replace(/\s*$/, "") + text.slice(elements[0].end).replace(/^\s*/, "");
+  }
+  if (k < elements.length - 1) return text.slice(0, elements[k].start) + text.slice(elements[k + 1].start);
+  return text.slice(0, elements[k - 1].end) + text.slice(elements[k].end);
+}
+
+/** Same data, whatever the key order. */
+export function sameEntry(a, b) {
+  const canon = (v) => (Array.isArray(v) ? v.map(canon)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+}
+
+/** `entry` with the keys in `original`'s order; new keys in the usual order after them. */
+export function orderLike(original, entry) {
+  const out = {};
+  for (const k of Object.keys(original || {})) if (k in entry) out[k] = entry[k];
+  for (const k of KEY_ORDER) if (k in entry && !(k in out)) out[k] = entry[k];
+  for (const k of Object.keys(entry)) if (!(k in out)) out[k] = entry[k];
+  return out;
+}
+
+/** The entry with `"id": id` as it is in the text, or null. */
+export function findEntryInText(text, id) {
+  const { elements } = scanTopLevel(text);
+  for (const el of elements) {
+    try {
+      const parsed = JSON.parse(text.slice(el.start, el.end));
+      if (parsed && parsed.id === id) return parsed;
+    } catch { /* not an object */ }
+  }
+  return null;
+}
+
+/**
+ * Replace the entry with `"id": id` by `entry`, rewriting only that entry's text (moved if its
+ * date changed, to keep the file newest first). If `expected` is given and the entry in the text
+ * differs from it (changed on GitHub meanwhile), throws an error with code "conflict".
+ */
+export function replaceEntryInText(text, id, entry, expected = null) {
+  if (!entry || entry.id !== id) throw new Error(`entry "${id}": the id can't change`);
+  const { elements } = scanTopLevel(text);
+  let index = -1;
+  let current = null;
+  elements.forEach((el, i) => {
+    if (index >= 0) return;
+    try {
+      const parsed = JSON.parse(text.slice(el.start, el.end));
+      if (parsed && parsed.id === id) { index = i; current = parsed; }
+    } catch { /* not an object */ }
+  });
+  if (index < 0) throw new Error(`releases.json has no entry with id "${id}"`);
+  if (expected && !sameEntry(current, expected)) {
+    const error = new Error(`"${id}" was changed on GitHub after you opened it`);
+    error.code = "conflict";
+    throw error;
+  }
+  if (sameEntry(current, entry)) return text;
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const el = elements[index];
+  let out;
+  if (String(current.date || "") === String(entry.date || "")) {
+    const body = formatValue(entry, lineIndentAt(text, el.start)).split("\n").join(eol);
+    out = text.slice(0, el.start) + body + text.slice(el.end);
+  } else {
+    out = insertEntryText(removeElementText(text, elements, index), entry, eol);
+  }
+  const check = JSON.parse(out.replace(/^﻿/, ""));
+  if (check.length !== elements.length || check.filter((i) => i && i.id === id).length !== 1) {
+    throw new Error(`entry "${id}": the edit went wrong, nothing saved`);
+  }
+  return out;
 }
 
 /**

@@ -128,18 +128,11 @@
     .block-head button { min-width: 40px; }
     .block .thumb { display: block; max-width: 100%; max-height: 220px; margin-top: 8px; }
     .addbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
-    label.filebtn {
-      display: inline-flex; align-items: center; margin: 0; cursor: pointer;
-      color: var(--fg); font-size: 14px; min-height: 36px; padding: 6px 10px;
-      border: 1px solid var(--hairline); border-radius: 2px; background: var(--card);
-      position: relative; overflow: hidden;
-    }
-    /* not display:none: some phone browsers don't hand over the picked files then */
-    label.filebtn input[type="file"] {
-      position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0;
-    }
+    /* file inputs made per tap (see pickFiles); inside the dialog, so not inert, but out of sight */
+    #d-pickers { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; left: 0; bottom: 0; }
     /* messages while the documentation dialog covers the page */
-    #docs-status { flex-basis: 100%; max-width: none; margin: 0 0 4px; }
+    [data-dialog-status] { flex-basis: 100%; max-width: none; margin: 0 0 4px; }
+    .repo-note { font-size: 13px; padding: 8px 10px; border: 1px dashed var(--hairline); margin-top: 8px; }
     dialog .savebar { flex-wrap: wrap; }
     .budget { font-size: 13px; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--hairline); }
     .budget p { margin: 4px 0; }
@@ -192,7 +185,7 @@
     <ul id="docs-list" class="list"></ul>
 
     <details class="repo">
-      <summary>in the repo (assets/releases.json): read only, use as template</summary>
+      <summary>in the repo (assets/releases.json): edit, or copy as a template</summary>
       <ul id="static-list" class="list"></ul>
     </details>
   </main>
@@ -203,6 +196,7 @@
         <h1 id="form-title">new release</h1>
         <button type="button" class="small" data-close>close</button>
       </div>
+      <div id="repo-note" class="repo-note hidden">This entry is in assets/releases.json. Saving commits the change to GitHub (token above); the site updates in a minute or two. Its id stays the same, so documentation and links keep working.</div>
 
       <div class="row">
         <div><label class="req" for="f-date">date</label><input type="date" id="f-date" required /></div>
@@ -251,12 +245,13 @@
       <label for="f-cvAuthorRole">CV author role</label>
       <input type="text" id="f-cvAuthorRole" placeholder="optional, e.g. performer" />
 
-      <label class="check"><input type="checkbox" id="f-hidden" /> hidden (draft, not shown on the site)</label>
+      <label class="check" id="f-hidden-row"><input type="checkbox" id="f-hidden" /> hidden (draft, not shown on the site)</label>
 
       <label for="f-extra">extra fields (JSON object, e.g. embed)</label>
       <textarea id="f-extra" class="code" spellcheck="false" placeholder='{ "embed": { "type": "soundcloud", "src": "..." } }'></textarea>
 
       <div class="savebar">
+        <div class="status" role="status" data-dialog-status></div>
         <button type="button" data-close>cancel</button>
         <button type="submit" class="primary" id="btn-save">save</button>
       </div>
@@ -289,21 +284,22 @@
         <div id="d-blocks"></div>
 
         <div class="addbar">
-          <label class="filebtn">+ photos<input type="file" id="d-photos" accept="image/*" multiple /></label>
+          <button type="button" class="small" id="d-photos-btn">+ photos</button>
           <button type="button" class="small" data-add="note">+ note</button>
           <button type="button" class="small" data-add="video">+ video link</button>
           <button type="button" class="small" data-add="audio">+ audio link</button>
           <button type="button" class="small" data-add="link">+ link</button>
           <button type="button" class="small" data-add="embed">+ embed</button>
-          <label class="filebtn">+ file<input type="file" id="d-file" /></label>
+          <button type="button" class="small" id="d-file-btn">+ file</button>
+          <div id="d-pickers"></div>
         </div>
-        <div class="hint">Photos are resized here (longest side 1600 px) and their location data is removed. Videos and recordings: upload to YouTube / Vimeo / SoundCloud / Google Drive and add the link.</div>
+        <div class="hint">Photos are resized here (longest side 1600 px) and their location data is removed. Videos and recordings: upload to YouTube / Vimeo / SoundCloud / Google Drive and add the link. <span id="admin-version"></span></div>
 
         <div id="d-budget" class="budget"></div>
       </div>
 
       <div class="savebar">
-        <div id="docs-status" class="status" role="status"></div>
+        <div id="docs-status" class="status" role="status" data-dialog-status></div>
         <button type="button" data-close-docs>cancel</button>
         <button type="submit" class="primary" id="d-save" disabled>save</button>
       </div>
@@ -321,7 +317,10 @@
   <script type="module">
     import { FIREBASE_CONFIG, ADMIN_UID } from "../js/firebase-config.js";
     import { fetchStaticReleases, normalizeRemoteRelease, REMOTE_RELEASES_PATH } from "../js/releases-source.js";
-    import { mergeIntoReleasesText, firebaseIdsInText, setDocsFlagInText } from "../js/releases-merge.js";
+    import {
+      mergeIntoReleasesText, firebaseIdsInText, setDocsFlagInText,
+      findEntryInText, replaceEntryInText, orderLike, sameEntry
+    } from "../js/releases-merge.js";
     import {
       ADMIN_BROWSER_FLAG, DOCS_FILE, EVENTS_DIR, PRIVATE_DOCS_PATH,
       isValidReleaseId, makeReleaseId, normalizeDocs, playerFromUrl, slugify
@@ -343,9 +342,10 @@
     let statusTimer = null;
     function setStatus(text, kind = "", sticky = false, link = null) {
       clearTimeout(statusTimer);
-      // while the documentation dialog is open it covers the page: show the message in it too
-      const dialogOpen = $("dlg-docs").open;
-      const targets = dialogOpen ? [statusEl, $("docs-status")] : [statusEl];
+      // an open dialog covers the page: show the message in it too
+      const dialogStatus = document.querySelector("dialog[open] [data-dialog-status]");
+      const targets = dialogStatus ? [statusEl, dialogStatus] : [statusEl];
+      document.querySelectorAll("[data-dialog-status]").forEach((el) => { if (el !== dialogStatus) el.className = "status"; });
       for (const el of targets) {
         el.textContent = text;
         if (link) {
@@ -358,10 +358,12 @@
         }
         el.className = `status show ${kind}`;
       }
-      if (!dialogOpen) $("docs-status").className = "status";
       if (!sticky) statusTimer = setTimeout(() => { for (const el of targets) el.className = "status"; }, 4000);
     }
-    const clearStatus = () => { statusEl.className = "status"; $("docs-status").className = "status"; };
+    const clearStatus = () => {
+      statusEl.className = "status";
+      document.querySelectorAll("[data-dialog-status]").forEach((el) => { el.className = "status"; });
+    };
 
     // ---------------------------------------------------------------- firebase
     let app, db, auth, dbApi, authApi;
@@ -480,7 +482,7 @@
       sl.innerHTML = staticItems
         .map((item, i) => ({ item, i }))
         .sort((a, b) => byDateDesc(a.item, b.item))
-        .map(({ item, i }) => `<li>${itemHtml(item, `<button class="small" data-copy="${i}">copy</button>`)}</li>`)
+        .map(({ item, i }) => `<li>${itemHtml(item, `${isValidReleaseId(item.id) ? `<button class="small" data-edit-repo="${esc(item.id)}">edit</button>` : ""}<button class="small" data-copy="${i}">copy</button>`)}</li>`)
         .join("");
       renderDocsList();
     }
@@ -491,6 +493,8 @@
       if (t.dataset.edit) {
         const item = remote.find((r) => r._remoteId === t.dataset.edit);
         if (item) openForm(item, t.dataset.edit);
+      } else if (t.dataset.editRepo) {
+        openRepoEdit(t.dataset.editRepo, t);
       } else if (t.dataset.copy) {
         const src = staticItems[Number(t.dataset.copy)];
         if (src) openForm({ ...src, date: "", dateEnd: null, id: undefined, docs: undefined, firebaseId: undefined }, null);
@@ -510,6 +514,7 @@
     const dlg = $("dlg");
     const form = $("form");
     let editingId = null;
+    let editingRepo = null; // { id, original }: editing an entry of releases.json
     let selectedRoles = new Set();
 
     const FIELDS = ["date", "dateEnd", "title", "event", "type", "format", "venue", "city", "country", "abstract", "context", "cvAuthorRole"];
@@ -571,10 +576,14 @@
     }
     $("btn-add-link").onclick = () => addLinkRow();
 
-    function openForm(item, id) {
+    function openForm(item, id, repo = null) {
       editingId = id;
+      editingRepo = repo;
       form.reset();
-      $("form-title").textContent = id ? "edit release" : "new release";
+      $("form-title").textContent = repo ? "edit (releases.json)" : id ? "edit release" : "new release";
+      $("repo-note").classList.toggle("hidden", !repo);
+      // "hidden" only works for database entries; the site shows everything in releases.json
+      $("f-hidden-row").classList.toggle("hidden", Boolean(repo));
       const data = item || {};
       for (const k of FIELDS) $(`f-${k}`).value = data[k] ?? "";
       $("f-cv").checked = data.cv === true;
@@ -607,9 +616,13 @@
       if (v("dateEnd") && v("dateEnd") < v("date")) throw new Error("End date is before the start date.");
       for (const k of FIELDS) if (v(k)) out[k] = v(k);
       // stable id (documentation folder, links); kept when the title changes later
-      const prevId = editingId && remoteRaw[editingId] ? remoteRaw[editingId].id : "";
-      const taken = new Set([...staticItems.map((i) => i && i.id), ...remote.filter((r) => r._remoteId !== editingId).map((r) => r.id)].filter(Boolean));
-      out.id = isValidReleaseId(prevId) && !taken.has(prevId) ? prevId : makeReleaseId(out, taken);
+      if (editingRepo) {
+        out.id = editingRepo.id;
+      } else {
+        const prevId = editingId && remoteRaw[editingId] ? remoteRaw[editingId].id : "";
+        const taken = new Set([...staticItems.map((i) => i && i.id), ...remote.filter((r) => r._remoteId !== editingId).map((r) => r.id)].filter(Boolean));
+        out.id = isValidReleaseId(prevId) && !taken.has(prevId) ? prevId : makeReleaseId(out, taken);
+      }
       const roles = [...selectedRoles, ...splitList($("f-role-extra").value)];
       if (roles.length) out.artistRoles = [...new Set(roles)];
       const collaborators = splitList($("f-collaborators").value);
@@ -640,6 +653,7 @@
       event.preventDefault();
       let item;
       try { item = collect(); } catch (error) { alert(error.message); return; }
+      if (editingRepo) { saveRepoEdit(item); return; }
       const btn = $("btn-save");
       btn.disabled = true;
       try {
@@ -662,6 +676,77 @@
     dlg.addEventListener("click", (event) => {
       if (event.target.closest("[data-close]")) dlg.close();
     });
+
+    // ------------------------------------------------- edit an entry of releases.json
+    // Opens the entry as it is on GitHub right now (the deployed copy may be a few minutes old)
+    // and commits only that entry's text. If it changed on GitHub meanwhile, nothing is saved.
+    async function openRepoEdit(id, button) {
+      const token = getToken();
+      if (!token) {
+        $("gh-settings").open = true;
+        $("gh-token").focus();
+        setStatus("Add a GitHub token first (above): entries of releases.json are saved to GitHub.", "err", true);
+        return;
+      }
+      if (button) button.disabled = true;
+      setStatus("loading from GitHub…", "", true);
+      try {
+        const file = await ghApi(token, "GET", `/contents/${encPath(GH.path)}?ref=${GH.branch}`);
+        const original = findEntryInText(b64decode(file.content), id);
+        if (!original) throw new Error(`no entry with id "${id}" on GitHub (deleted?)`);
+        clearStatus();
+        openForm(original, null, { id, original });
+      } catch (error) {
+        const hint = error.status === 401 ? " (token wrong or expired)" : "";
+        setStatus(`Couldn't open it: ${error.message}${hint}`, "err", true);
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    /** The form's values on top of the original entry: keys the form doesn't show are kept,
+     *  empty keys the original had stay, key order stays, so the diff shows only real changes. */
+    function repoEntryFrom(original, item) {
+      const next = { ...item, id: original.id };
+      if (original.docs === true) next.docs = true;
+      if (original.firebaseId) next.firebaseId = original.firebaseId;
+      if (original.hidden === true) next.hidden = true; else delete next.hidden;
+      const noLinks = next.links && !next.links.primary && !next.links.secondary.length;
+      if (noLinks && !original.links) delete next.links;
+      for (const [k, v] of Object.entries(original)) {
+        if (!(k in next) && (v === null || v === "" || (Array.isArray(v) && !v.length))) next[k] = v;
+      }
+      return orderLike(original, next);
+    }
+
+    async function saveRepoEdit(item) {
+      const { id, original } = editingRepo;
+      const entry = repoEntryFrom(original, item);
+      if (sameEntry(entry, original)) { setStatus("Nothing changed."); return; }
+      const changed = [...new Set([...Object.keys(original), ...Object.keys(entry)])]
+        .filter((k) => !sameEntry({ v: original[k] ?? null }, { v: entry[k] ?? null }));
+      if (!confirm(`Commit to GitHub (${GH.repo}), releases.json:\n${entry.title || id} (${entry.date})\nchanged: ${changed.join(", ")}`)) return;
+      const btn = $("btn-save");
+      btn.disabled = true;
+      try {
+        const message = `releases: edit ${entry.date} ${entry.title || id}\n\nchanged: ${changed.join(", ")}`;
+        const commitUrl = await commitFiles(getToken(), message, [], (text) => replaceEntryInText(text, id, entry, original));
+        const i = staticItems.findIndex((s) => s && s.id === id);
+        if (i >= 0) staticItems[i] = { ...entry };
+        editingRepo = null;
+        dlg.close();
+        renderLists();
+        setStatus(commitUrl ? "Saved. GitHub Pages deploys it in a minute or two." : "Nothing changed on GitHub.",
+          "ok", true, commitUrl ? { href: commitUrl, text: "see commit" } : null);
+      } catch (error) {
+        const hint = error.code === "conflict" ? ". Someone (another device?) changed it meanwhile: close, tap edit again and redo the change."
+          : error.status === 401 ? " (token wrong or expired)"
+            : error.status === 403 || error.status === 404 ? " (token needs Contents: Read and write on nemecxpetr.github.io)" : "";
+        setStatus(`Saving failed: ${error.message}${hint}`, "err", true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
 
     // ------------------------------------------------------------------ merge
     // 1. commit the non-hidden database entries into assets/releases.json on GitHub
@@ -984,18 +1069,20 @@
     function canvasToBlob(canvas, type, quality) {
       return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
     }
+    const withTimeout = (promise, ms, what) => Promise.race([promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} took too long`)), ms))]);
     async function decodeImage(file) {
       try {
-        return await createImageBitmap(file, { imageOrientation: "from-image" });
+        return await withTimeout(createImageBitmap(file, { imageOrientation: "from-image" }), 30000, "reading the photo");
       } catch {
         const url = URL.createObjectURL(file);
         try {
-          return await new Promise((resolve, reject) => {
+          return await withTimeout(new Promise((resolve, reject) => {
             const img = new Image();
             img.onload = () => resolve(img);
             img.onerror = () => reject(new Error("can't read this image (HEIC? export it as JPEG)"));
             img.src = url;
-          });
+          }), 30000, "reading the photo");
         } finally {
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
@@ -1036,11 +1123,23 @@
       }
       let last = null;
       let added = 0;
+      // copy them into memory first: a phone may not let us read a picked file for long
+      const copies = [];
       for (const [n, file] of files.entries()) {
         if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); continue; }
-        setStatus(`processing photo ${n + 1} of ${files.length}…`, "", true);
+        setStatus(`reading photo ${n + 1} of ${files.length}…`, "", true);
         try {
-          const { blob, ext, w, h } = await processPhoto(file);
+          const blob = new Blob([await withTimeout(file.arrayBuffer(), 60000, "reading the file")], { type: file.type });
+          copies.push(Object.assign(blob, { originalName: file.name }));
+        } catch (error) {
+          alert(`${file.name || "photo"}: ${errText(error)}`);
+        }
+      }
+      for (const [n, copy] of copies.entries()) {
+        const file = { name: copy.originalName, blob: copy };
+        setStatus(`processing photo ${n + 1} of ${copies.length}…`, "", true);
+        try {
+          const { blob, ext, w, h } = await processPhoto(file.blob);
           const name = uniqueName(stemOf(file.name), ext);
           const url = URL.createObjectURL(blob);
           last = addBlock("photo", { src: name, _thumb: url, w, h });
@@ -1056,22 +1155,70 @@
       if (last) last.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
-    $("d-photos").addEventListener("change", async (event) => {
-      const input = event.target;
-      const files = [...(input.files || [])];
-      try {
-        await addPhotos(files);
-      } catch (error) {
-        setStatus(`Adding photos failed: ${error && error.message ? error.message : error}`, "err", true);
-      } finally {
-        input.value = ""; // only now: some browsers drop the picked files when it's cleared earlier
-      }
-    });
+    // Pickers: a fresh <input type=file> for every tap, put inside the dialog (an input outside
+    // a modal dialog is inert, and a detached one can be thrown away by the phone before the
+    // picked files arrive), opened from the button's own tap, and removed when it's done.
+    // Every step shows a message, so a picker that does nothing is visible as such.
+    const PICK_FLAG = "releasesAdmin.picking";
+    // shown under the add buttons: tells whether the phone has this version or a cached older one
+    $("admin-version").textContent = "(page version 2026-12-03 b)";
+    const errText = (error) => (error && error.message ? error.message : String(error));
+    function pickFiles({ accept = "", multiple = false }, onFiles) {
+      const holder = $("d-pickers");
+      holder.replaceChildren();
+      const input = document.createElement("input");
+      input.type = "file";
+      if (accept) input.accept = accept;
+      input.multiple = multiple;
+      holder.append(input);
+      let handled = false;
+      const done = () => {
+        handled = true;
+        try { sessionStorage.removeItem(PICK_FLAG); } catch { /* private mode */ }
+      };
+      input.addEventListener("change", async () => {
+        if (handled) return;
+        done();
+        const files = [...(input.files || [])];
+        if (!files.length) {
+          setStatus("Nothing came through from the picker. Try again, or pick from Files instead of the gallery.", "err", true);
+          input.remove();
+          return;
+        }
+        setStatus(`got ${files.length} file(s), reading…`, "", true);
+        try {
+          await onFiles(files);
+        } catch (error) {
+          setStatus(`Adding failed: ${errText(error)}`, "err", true);
+        } finally {
+          input.remove();
+        }
+      });
+      input.addEventListener("cancel", () => {
+        if (handled) return;
+        done();
+        setStatus("Picker closed, nothing chosen.");
+        input.remove();
+      });
+      try { sessionStorage.setItem(PICK_FLAG, String(Date.now())); } catch { /* private mode */ }
+      setStatus("opening the picker…", "", true);
+      input.click();
+    }
 
-    $("d-file").addEventListener("change", async (event) => {
-      const input = event.target;
-      const file = input.files && input.files[0];
-      try {
+    // The phone may unload this tab while its picker is open (low memory) and reload it after.
+    try {
+      const since = Number(sessionStorage.getItem(PICK_FLAG));
+      sessionStorage.removeItem(PICK_FLAG);
+      if (since && Date.now() - since < 30 * 60 * 1000) {
+        setStatus("The browser reloaded this page while the photo picker was open (the phone ran low on memory), so the photos were lost. Close other apps or tabs and pick fewer photos at a time.", "err", true);
+      }
+    } catch { /* private mode */ }
+
+    $("d-photos-btn").addEventListener("click", () => pickFiles({ accept: "image/*", multiple: true }, addPhotos));
+    $("d-file-btn").addEventListener("click", () => pickFiles({}, (files) => addOneFile(files[0])));
+
+    async function addOneFile(file) {
+      {
         if (!file) return;
         if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); return; }
         if (/^image\//.test(file.type) && confirm("This is an image. Add it as a (resized) photo? Cancel keeps the original file as a download.")) {
@@ -1087,12 +1234,8 @@
         newFiles.set(div.dataset.uid, { name, blob, size: blob.size, url: "" });
         renderBudget();
         setStatus(`${file.name} added. It goes to GitHub when you tap save.`, "ok", true);
-      } catch (error) {
-        setStatus(`Adding the file failed: ${error && error.message ? error.message : error}`, "err", true);
-      } finally {
-        input.value = "";
       }
-    });
+    }
 
     /** The editor's blocks, in order. */
     function readBlocks() {
