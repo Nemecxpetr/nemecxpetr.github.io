@@ -18,12 +18,15 @@
     #heat { position: fixed; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; image-rendering: auto;
             filter: blur(14px); mix-blend-mode: screen; }
     #choose { position: fixed; inset: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
-              gap: 24px; background: #000; z-index: 2; padding: 16px; box-sizing: border-box; }
+              gap: 24px; background: #000; z-index: 2; padding: 16px; padding-top: calc(60px + env(safe-area-inset-top)); box-sizing: border-box; }
     #choose p { margin: 0 0 8px; color: #6a6; text-align: center; }
     #choose button { font: 32px monospace; width: min(80vw, 320px); padding: 28px 0; background: #050a05; color: #8f8;
                      border: 1px solid #484; border-radius: 8px; }
     #choose button:active { background: #132313; }
     #choose small { color: #464; text-align: center; }
+    #back { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left));
+            color: #6a6; text-decoration: none; font-size: 14px; padding: 6px 8px; border: 1px solid #353; border-radius: 4px; }
+    #back:active { background: #132313; }
     #choose .note { width: min(86vw, 360px); font-size: 12px; line-height: 1.45; text-align: left; margin: 0; }
     #choose .note span { display: block; }
     #choose .note span + span { margin-top: 4px; }
@@ -45,6 +48,7 @@
 <canvas id="prism"></canvas>
 <canvas id="heat"></canvas>
 <div id="choose">
+  <a id="back" href="../index.html">← Melting Giants</a>
   <div class="note" id="warn" role="note">
     <span><b>⚠ POZOR</b> · obraz bliká a rychle se mění. Při citlivosti na blikající světlo (fotosenzitivní epilepsie) prosím nesleduj.</span>
     <span><b>⚠ WARNING</b> · flashing and rapidly changing images. If you are sensitive to flashing light (photosensitive epilepsy), please don't watch.</span>
