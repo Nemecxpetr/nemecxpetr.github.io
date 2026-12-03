@@ -6,10 +6,13 @@
  * using the same rule as the portfolio print: only items with `"cv": true`.
  * To add or remove something from the CV, flip that flag in releases.json
  * (or tick "CV" on admin/releases.html for entries added there).
+ * A past work with documentation (`"docs": true`) links to its event.html page,
+ * anything else to its primary link.
  */
 
 import { escapeHtml, initBackLink, initPdfButton } from "./press-page.js";
 import { fetchAllReleases } from "./releases-source.js";
+import { docsHref } from "./release-docs.js";
 
 const RELEASES_URL = "assets/releases.json";
 const SITE_URL = "https://pjotrgerman.xyz/";
@@ -113,8 +116,8 @@ function formatCollaborators(item) {
     .join(", ");
 }
 
-function resolveLink(item) {
-  const url = clean(item.links && item.links.primary && item.links.primary.url);
+function resolveLink(item, isUpcoming) {
+  const url = (!isUpcoming && docsHref(item)) || clean(item.links && item.links.primary && item.links.primary.url);
   if (!url) {
     return "";
   }
@@ -136,8 +139,8 @@ function renderWork(item, todayValue) {
   const format = clean(item.format) || clean(item.type);
   const roles = formatRoles(item);
   const collaborators = formatCollaborators(item);
-  const link = resolveLink(item);
   const isUpcoming = dateValue(end || start) >= todayValue;
+  const link = resolveLink(item, isUpcoming);
 
   const titleHtml = link
     ? `<a href="${escapeHtml(link)}" target="_blank" rel="noreferrer">${escapeHtml(title)}</a>`
@@ -195,7 +198,7 @@ async function loadWorks() {
     renderWorks(container, Array.isArray(items) ? items : []);
   } catch (error) {
     console.warn("CV: failed to load releases", error);
-    container.innerHTML = `<p class="press-status">Works list unavailable — see <a href="${SITE_URL}releases.html">all events</a>.</p>`;
+    container.innerHTML = `<p class="press-status">Works list unavailable — see <a href="${SITE_URL}dates.html">all dates</a>.</p>`;
   }
 }
 

@@ -19,7 +19,7 @@ const PORTFOLIO_PRINT_SOURCE_URL = "https://pjotrgerman.xyz/";
  * - `initBackgroundFx()` only acts if background canvas exists.
  * - `initPhotosGallery()` only acts if the photos stage exists on the page.
  *
- * This lets one shared entry point power `index.html`, `releases.html`,
+ * This lets one shared entry point power `index.html`, `portfolio.html`, `dates.html`,
  * `playground.html`, and `photos.html`.
  */
 
@@ -166,9 +166,11 @@ function initPrintWorkLinks() {
     return "";
   };
 
+  // Link to the page the work is printed from (home for research, portfolio.html for works).
+  const pageName = window.location.pathname.split("/").pop() || "";
   const buildPortfolioUrl = (workEl) => {
-    const url = new URL(PORTFOLIO_PRINT_SOURCE_URL);
-    url.hash = workEl.id ? workEl.id : "works";
+    const url = new URL(pageName === "index.html" ? "" : pageName, PORTFOLIO_PRINT_SOURCE_URL);
+    url.hash = workEl.id ? workEl.id : "";
     return url.toString();
   };
 

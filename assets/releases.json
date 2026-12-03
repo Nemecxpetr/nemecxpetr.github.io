@@ -1,5 +1,6 @@
 [
-  { "date": "2026-12-09",
+  { "id": "2026-12-09-zabki",
+    "date": "2026-12-09",
     "dateEnd": null,
     "title": "žabki",
     "event": "Studio soudobé hudby",
@@ -12,6 +13,7 @@
     "country": "Czech Republic"
   },
   {
+      "id": "2026-11-24-melting-giants-brno",
       "date": "2026-11-24",
       "dateEnd": null,
       "title": "Melting Giants (Brno)",
@@ -24,11 +26,20 @@
       "city": "Brno",
       "country": "Czech Republic",
       "links": {
-        "primary": null,
+        "primary": {
+          "label": "Portfolio",
+          "url": "portfolio.html#work-melting-giants",
+          "platform": "portfolio"
+        },
         "secondary": []
+      },
+      "embed": {
+        "type": "youtube",
+        "src": "https://www.youtube-nocookie.com/embed/7Y77z3paPUs?start=4080"
       }
   },
   {
+      "id": "2026-11-23-melting-giants-praha",
       "date": "2026-11-23",
       "dateEnd": null,
       "title": "Melting Giants (Praha)",
@@ -41,11 +52,16 @@
       "city": "Praha",
       "country": "Czech Republic",
       "links": {
-        "primary": null,
+        "primary": {
+          "label": "Portfolio",
+          "url": "portfolio.html#work-melting-giants",
+          "platform": "portfolio"
+        },
         "secondary": []
       }
   },
   {
+    "id": "2026-11-19-emotionally-overwhelmed-entities",
     "date": "2026-11-19",
     "dateEnd": null,
     "title": "Emotionally Overwhelmed Entities",
@@ -68,6 +84,7 @@
     }
   },
   {
+    "id": "2026-11-07-sonda-trychtyr-co-labs",
     "date": "2026-11-07",
     "title": "",
     "event": "SONDA - TRYCHTÝŘ (CO.LABS)",
@@ -89,6 +106,7 @@
     }
   },
   {
+    "id": "2026-10-20-hunger-artist",
     "date": "2026-10-20",
     "title": "Hunger Artist",
     "event": "",
@@ -103,13 +121,14 @@
     "links": {
       "primary": {
         "label": "Portfolio",
-        "url": "index.html#work-hunger-artist",
+        "url": "portfolio.html#work-hunger-artist",
         "platform": "portfolio"
       },
       "secondary": []
     }
   },
   {
+    "id": "2026-08-21-tunneloflove25",
     "date": "2026-08-21",
     "title": "Tunneloflove25",
     "event": "Bezmez",
@@ -127,6 +146,7 @@
     }
   },
   {
+    "id": "2026-08-06-dheu",
     "date": "2026-08-06",
     "title": "DHEU ",
     "event": "Léto v pohybu: 6",
@@ -146,6 +166,7 @@
     }
   },
   {
+    "id": "2026-07-20-rymarovsky-kolac",
     "date": "2026-07-20",
     "dateEnd": null,
     "title": "rýmařovský koláč",
@@ -173,6 +194,7 @@
     "cv": false
   },
   {
+    "id": "2026-07-17-zahrada-zvuku",
     "date" : "2026-07-17",
     "dateEnd": null,
     "title": "Zahrada zvuků",
@@ -198,6 +220,7 @@
     }
   },
   {
+    "id": "2026-06-19-erasmus-bip-concert",
     "date" : "2026-06-19",
     "dateEnd": null,
     "title": "Erasmus BIP - concert",
@@ -221,6 +244,7 @@
     "cv":true
   },
   {
+    "id": "2026-04-25-kostlivci-v-cesneku",
     "date": "2026-04-25",
     "dateEnd": null,
     "title": "kostlivci v česneku",
@@ -257,6 +281,7 @@
     "cv":false
   },
   {
+    "id": "2026-07-10-kamen-v-potoce-musi-se-nadechnout",
     "date": "2026-07-10",
     "dateEnd": "2026-07-12",
     "title": "kámen v potoce, musí se nadechnout",
@@ -291,6 +316,7 @@
     "cv":true
   },
   {
+    "id": "2026-07-03-48-hours-neukolln",
     "date": "2026-07-03",
     "dateEnd": "2026-07-05",
     "title": "48 hours Neukölln",
@@ -324,6 +350,7 @@
     "cv":true
   },
   {
+    "id": "2026-05-22-ladienie-mesta-tuning-the-city",
     "date": "2026-05-22",
     "dateEnd": null,
     "title": "Ladienie mesta (Tuning the city)",
@@ -347,6 +374,7 @@
     "cv":true
   },
   {
+    "id": "2026-05-14-p-p-s",
     "date": "2026-05-14",
     "dateEnd": null,
     "title": "p(≧∀≦)人p(≧∀≦)s♪",
@@ -377,6 +405,7 @@
     "cv":true
   },
   {
+    "id": "2026-04-22-cesta-do-kralovstvi-much",
     "date": "2026-04-22",
     "dateEnd": null,
     "title": "Cesta do království Much",
@@ -394,7 +423,7 @@
     "links": {
       "primary": {
         "label": "Portfolio",
-        "url": "index.html#work-cesta-do-kralovstvi-much",
+        "url": "portfolio.html#work-cesta-do-kralovstvi-much",
         "platform": "portfolio"
       },
       "secondary": [
@@ -402,6 +431,7 @@
     }
   },
   {
+    "id": "2026-04-11-blueberry-muffin",
     "date": "2026-04-11",
     "dateEnd": null,
     "title": "blueberry muffin",
@@ -436,6 +466,7 @@
     }
   },
   {
+    "id": "2026-04-09-chillcouch",
     "date": "2026-04-09",
     "dateEnd": null,
     "title": "Chillcouch",
@@ -459,6 +490,7 @@
     "cv":true
   },
   {
+    "id": "2026-04-06-tunneloflove25",
     "date": "2026-04-06",
     "dateEnd": null,
     "title": "Tunneloflove25",
@@ -492,6 +524,7 @@
     "cv":true
   },
   {
+    "id": "2026-03-19-snezenky",
     "date": "2026-03-19",
     "dateEnd": null,
     "title": "sněženky",
@@ -521,6 +554,7 @@
     "cv":false
   },
   {
+    "id": "2026-03-14-from-clouds-to-fog",
     "date": "2026-03-14",
     "dateEnd": null,
     "title": "From clouds to fog",
@@ -549,6 +583,7 @@
     "cv":false
   },
   {
+    "id": "2026-01-31-sound-intervention",
     "date": "2026-01-31",
     "dateEnd": null,
     "title": "Sound intervention",
@@ -580,6 +615,7 @@
     }
   },
   {
+    "id": "2026-01-29-gytarcecky",
     "date": "2026-01-29",
     "dateEnd": null,
     "title": "gytarčečky",
@@ -609,6 +645,7 @@
     }
   },
   {
+    "id": "2025-12-29-this-is-the-end",
     "date": "2025-12-29",
     "dateEnd": "2025-12-30",
     "title": "This Is the End",
@@ -649,6 +686,7 @@
     "cv":true
   },
   {
+    "id": "2025-11-29-michacka",
     "date": "2025-11-29",
     "dateEnd": null,
     "title": "Míchačka",
@@ -678,6 +716,7 @@
     }
   },
   {
+    "id": "2025-11-22-rymarove",
     "date": "2025-11-22",
     "dateEnd": null,
     "title": "Rýmařove",
@@ -707,6 +746,7 @@
     }
   },
   {
+    "id": "2025-11-02-disconnected",
     "date": "2025-11-02",
     "dateEnd": null,
     "title": "disconnected",
@@ -737,13 +777,14 @@
     "links": {
       "primary": {
         "label": "Video",
-        "url": "index.html#works",
+        "url": "portfolio.html",
         "platform": "portfolio"
       },
       "secondary": []
     }
   },
   {
+    "id": "2025-10-30-becoming-fish-bird",
     "date": "2025-10-30",
     "dateEnd": null,
     "title": "Becoming Fish/Bird",
@@ -767,7 +808,7 @@
     "links": {
       "primary": {
         "label": "Portfolio",
-        "url": "index.html#works",
+        "url": "portfolio.html#work-becoming-birdfish",
         "platform": "portfolio"
       },
       "secondary": [
@@ -786,6 +827,7 @@
     "cv":true
   },
   {
+    "id": "2025-10-29-rezone",
     "date": "2025-10-29",
     "dateEnd": null,
     "title": "REZONE",
@@ -818,6 +860,7 @@
     "cv":false
   },
   {
+    "id": "2025-10-18-breathing-through-memory",
     "date": "2025-10-18",
     "dateEnd": null,
     "title": "breathing through memory",
@@ -846,6 +889,7 @@
     "cv":true
   },
   {
+    "id": "2025-09-20-eternity-of-o",
     "date": "2025-09-20",
     "dateEnd": null,
     "title": "Eternity of O",
@@ -877,6 +921,7 @@
     "cv":false
   },
   {
+    "id": "2025-09-20-improvisation-with-pure-data-patch",
     "date": "2025-09-20",
     "dateEnd": null,
     "title": "Improvisation with Pure Data patch",
@@ -909,6 +954,7 @@
     "cv":true
   },
   {
+    "id": "2025-09-11-black-peter-tarot",
     "date": "2025-09-11",
     "dateEnd": null,
     "title": "Black Peter Tarot",
@@ -936,6 +982,7 @@
     "cv":true
   },
   {
+    "id": "2025-04-23-kra-jina",
     "date": "2025-04-23",
     "dateEnd": null,
     "title": "krą_~jina",
@@ -963,6 +1010,7 @@
     "cv":true
   },
   {
+    "id": "2025-04-09-chleba-s-maslem-se-salamem",
     "date": "2025-04-09",
     "dateEnd": null,
     "title": "Chleba s máslem se salámem",
@@ -989,6 +1037,7 @@
     "cv":true 
   },
   {
+    "id": "2024-10-17-dzkzns",
     "date": "2024-10-17",
     "dateEnd": null,
     "title": "DZKZNS",
@@ -1019,6 +1068,7 @@
     "cv":false
   },
   {
+    "id": "2024-09-12-petr-nemec-live-set",
     "date": "2024-09-12",
     "dateEnd": null,
     "title": "Petr Němec - live set",

@@ -1,11 +1,15 @@
 /**
  * Releases module
  * - Loads `assets/releases.json` + entries added on admin/releases.html (see releases-source.js)
- * - Renders "upcoming", "latest", and "all releases" blocks depending on page
+ * - Renders "upcoming", "past dates" and "latest stream" blocks on the home page, and the
+ *   full list on dates.html (with each entry's player, if it has an `embed`)
  * - Computes a consistent side-column width based on longest link word
+ * - Past entries with documentation (`"docs": true`, see release-docs.js) lead with a
+ *   "Documentation" link to event.html; their own primary link moves to the secondary links
  */
 
 import { fetchAllReleases, STATIC_RELEASES_URL } from "./releases-source.js";
+import { docsHref, hasDocs } from "./release-docs.js";
 
 const DEFAULT_RELEASES_URL = STATIC_RELEASES_URL;
 const RELEASE_FOCUS_CLASS = "release-focus-flash";
@@ -387,13 +391,18 @@ function getReleaseKey(item) {
   return "";
 }
 
+/** Home-page past cards: straight to the documentation when there is some. */
+function buildPastCardHref(item) {
+  return docsHref(item) || buildReleaseFocusHref(item);
+}
+
 function buildReleaseFocusHref(item) {
   const releaseKey = getReleaseKey(item);
   if (!releaseKey) {
-    return "releases.html";
+    return "dates.html";
   }
   const params = new URLSearchParams({ focus: releaseKey });
-  return `releases.html?${params.toString()}`;
+  return `dates.html?${params.toString()}`;
 }
 
 function appendDetailText(lineEl, text) {
@@ -405,6 +414,21 @@ function appendDetailText(lineEl, text) {
     lineEl.appendChild(document.createTextNode(" | "));
   }
   lineEl.appendChild(document.createTextNode(value));
+}
+
+/** The date leads the detail line and is set in bold. */
+function appendDetailDate(lineEl, text) {
+  const value = cleanText(text);
+  if (!lineEl || !value) {
+    return;
+  }
+  if (lineEl.childNodes.length > 0) {
+    lineEl.appendChild(document.createTextNode(" | "));
+  }
+  const dateEl = document.createElement("strong");
+  dateEl.className = "release-date";
+  dateEl.textContent = value;
+  lineEl.appendChild(dateEl);
 }
 
 function appendDetailLink(lineEl, label, url) {
@@ -559,6 +583,9 @@ function createReleaseCard(item, options) {
   if (releaseKey) {
     card.dataset.releaseKey = releaseKey;
   }
+  if (Number.isFinite(item._index)) {
+    card.dataset.releaseIndex = String(item._index);
+  }
 
   const grid = document.createElement("div");
   grid.className = "release-grid";
@@ -603,7 +630,7 @@ function createReleaseCard(item, options) {
 
   const detailLine = document.createElement("p");
   detailLine.className = "work-desc";
-  appendDetailText(detailLine, dateLabel);
+  appendDetailDate(detailLine, dateLabel);
   appendDetailText(detailLine, format);
   const wrapsWholeCardAsLink = typeof opts.cardHref === "string" && opts.cardHref && opts.showLinks === false;
   if (placeUrl && !wrapsWholeCardAsLink) {
@@ -640,8 +667,17 @@ function createReleaseCard(item, options) {
 
   const allowLinks = opts.showLinks !== false;
   if (allowLinks) {
-    const primary = getPrimaryReleaseLink(item);
-    const secondaryLinks = getSecondaryReleaseLinks(item, primary);
+    let primary = getPrimaryReleaseLink(item);
+    let secondaryLinks = getSecondaryReleaseLinks(item, primary);
+    if (hasDocs(item)) {
+      const docsLink = { label: "Documentation", url: docsHref(item), platform: "docs" };
+      if (isUpcoming) {
+        secondaryLinks = [docsLink, ...secondaryLinks];
+      } else {
+        secondaryLinks = primary ? [primary, ...secondaryLinks] : secondaryLinks;
+        primary = docsLink;
+      }
+    }
 
     if (primary || secondaryLinks.length) {
       const actions = document.createElement("div");
@@ -677,6 +713,12 @@ function createReleaseCard(item, options) {
 
   grid.classList.add("release-grid-full");
   card.appendChild(grid);
+
+  const embed = opts.showEmbed === true ? normalizeReleaseEmbed(item.embed) : null;
+  if (embed) {
+    card.classList.add("release-has-embed");
+    card.appendChild(createReleaseEmbed(embed, titleText || event || "Release"));
+  }
   if (typeof opts.cardHref === "string" && opts.cardHref && !allowLinks) {
     const cardLink = document.createElement("a");
     cardLink.className = "release-card-link";
@@ -734,11 +776,16 @@ function isReleaseItem(item) {
   );
 }
 
-function getLatestReleasedItem(items, todayUtcDateValue) {
-  return items.find((item) => {
+/** "Latest stream": the newest past entry that has something to play (an `embed`): a release,
+ *  a concert recording, a stream. Falls back to the newest release without a player. */
+function getLatestStreamItem(items, todayUtcDateValue) {
+  const isPast = (item) => {
     const dateValue = getReleaseBoundaryDateValue(item);
-    return isReleaseItem(item) && dateValue > 0 && dateValue <= todayUtcDateValue;
-  }) || null;
+    return dateValue > 0 && dateValue <= todayUtcDateValue;
+  };
+  return items.find((item) => isPast(item) && normalizeReleaseEmbed(item.embed))
+    || items.find((item) => isPast(item) && isReleaseItem(item))
+    || null;
 }
 
 function normalizeReleaseEmbed(embed) {
@@ -750,11 +797,42 @@ function normalizeReleaseEmbed(embed) {
     return null;
   }
   const height = Number(embed.height);
+  const type = cleanText(embed.type).toLowerCase();
+  const isVideo = type === "youtube" || type === "video" || /youtube(?:-nocookie)?\.com\/embed\//i.test(src);
   return {
     src,
-    type: cleanText(embed.type),
+    type,
+    isVideo,
     height: Number.isFinite(height) ? Math.max(120, Math.min(520, height)) : 300
   };
+}
+
+/** Player for an entry's `embed`: video is 16:9 (allows fullscreen), audio players keep their height. */
+function createReleaseEmbed(embed, titleText, extraClass) {
+  const embedWrap = document.createElement("div");
+  embedWrap.className = `embed release-embed${extraClass ? ` ${extraClass}` : ""}`;
+  embedWrap.classList.add(embed.isVideo ? "release-embed-video" : "release-embed-audio");
+  embedWrap.setAttribute("aria-label", `${titleText} ${embed.isVideo ? "video" : "audio"} player`);
+  if (!embed.isVideo) {
+    embedWrap.style.height = `${embed.height}px`;
+  }
+
+  const iframe = document.createElement("iframe");
+  iframe.src = embed.src;
+  iframe.title = `${titleText} player`;
+  iframe.frameBorder = "0";
+  iframe.loading = "lazy";
+  if (embed.isVideo) {
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.allowFullscreen = true;
+  } else {
+    iframe.height = String(embed.height);
+    iframe.scrolling = "no";
+    iframe.allow = "autoplay; encrypted-media";
+  }
+  embedWrap.appendChild(iframe);
+  return embedWrap;
 }
 
 function renderLatestReleasePlayer(target, item) {
@@ -766,12 +844,12 @@ function renderLatestReleasePlayer(target, item) {
   if (!item) {
     const empty = document.createElement("p");
     empty.className = "work-desc";
-    empty.textContent = "No release player yet.";
+    empty.textContent = "Nothing to stream yet.";
     target.appendChild(empty);
     return;
   }
 
-  const titleText = cleanText(item.title) || cleanText(item.work) || "Latest release";
+  const titleText = cleanText(item.title) || cleanText(item.work) || cleanText(item.event) || "Latest stream";
   const embed = normalizeReleaseEmbed(item.embed);
   const primary = getPrimaryReleaseLink(item);
   const card = document.createElement("article");
@@ -785,8 +863,9 @@ function renderLatestReleasePlayer(target, item) {
 
   const detailLine = document.createElement("p");
   detailLine.className = "work-desc";
-  appendDetailText(detailLine, formatDateRange(item));
+  appendDetailDate(detailLine, formatDateRange(item));
   appendDetailText(detailLine, cleanText(item.format) || cleanText(item.type));
+  appendDetailText(detailLine, getLocationText(item));
   if (detailLine.childNodes.length > 0) {
     meta.appendChild(detailLine);
   }
@@ -794,21 +873,7 @@ function renderLatestReleasePlayer(target, item) {
   card.appendChild(meta);
 
   if (embed) {
-    const embedWrap = document.createElement("div");
-    embedWrap.className = "embed latest-release-embed";
-    embedWrap.setAttribute("aria-label", `${titleText} audio player`);
-    embedWrap.style.height = `${embed.height}px`;
-
-    const iframe = document.createElement("iframe");
-    iframe.src = embed.src;
-    iframe.title = `${titleText} player`;
-    iframe.height = String(embed.height);
-    iframe.scrolling = "no";
-    iframe.frameBorder = "0";
-    iframe.allow = "autoplay; encrypted-media";
-    iframe.loading = "lazy";
-    embedWrap.appendChild(iframe);
-    card.appendChild(embedWrap);
+    card.appendChild(createReleaseEmbed(embed, titleText, "latest-release-embed"));
   } else if (primary) {
     const actions = document.createElement("div");
     actions.className = "highlight-card";
@@ -957,8 +1022,10 @@ function applyFocusFromQuery(searchRoot, setMode) {
     return;
   }
 
-  const focusCard = Array.from(searchRoot.querySelectorAll("[data-release-key]"))
-    .find((element) => element.dataset.releaseKey === focusKey);
+  // ?focus=<id>; older links used the entry's position in releases.json (?focus=12)
+  const cards = Array.from(searchRoot.querySelectorAll("[data-release-key]"));
+  const focusCard = cards.find((element) => element.dataset.releaseKey === focusKey)
+    || (/^\d+$/.test(focusKey) ? cards.find((element) => element.dataset.releaseIndex === focusKey) : null);
   if (!focusCard) {
     return;
   }
@@ -1119,7 +1186,7 @@ async function loadReleases({
     const indexed = items.map((item, index) => ({
       ...item,
       _index: index,
-      releaseKey: item.releaseKey || String(index)
+      releaseKey: item.id || item.releaseKey || String(index)
     }));
     indexed.sort((a, b) => {
       const diff = toDateValue(b.date) - toDateValue(a.date);
@@ -1134,7 +1201,7 @@ async function loadReleases({
       });
     const latest = indexed.filter((item) => getReleaseTemporalMode(item, todayUtc) === RELEASE_MODE_PAST);
     const past = latest;
-    const latestReleasedItem = getLatestReleasedItem(indexed, todayUtc);
+    const latestStreamItem = getLatestStreamItem(indexed, todayUtc);
 
     const yearRange = getYearRange(indexed);
     const tintRange = getTintRange(indexed);
@@ -1157,7 +1224,7 @@ async function loadReleases({
         cardHref: buildReleaseFocusHref,
         cardAriaLabel: (item) => {
           const label = cleanText(item.title) || cleanText(item.event) || cleanText(item.work) || "release";
-          return `Open ${label} in all releases`;
+          return `Open ${label} in all dates`;
         }
       });
     }
@@ -1169,21 +1236,21 @@ async function loadReleases({
         showAbstract: false,
         yearRange: pastYearRange,
         tintRange: pastTintRange,
-        cardHref: buildReleaseFocusHref,
+        cardHref: buildPastCardHref,
         cardAriaLabel: (item) => {
           const label = cleanText(item.title) || cleanText(item.event) || cleanText(item.work) || "release";
-          return `Open ${label} in all releases`;
+          return hasDocs(item) ? `Open the documentation of ${label}` : `Open ${label} in all dates`;
         }
       };
       releaseRuntimeState.latestItems = latest;
       releaseRuntimeState.latestOptions = latestOptions;
       releaseRuntimeState.latestReleasesEl = latestReleasesEl;
-      releaseRuntimeState.latestSectionEl = latestReleasesEl.closest("#releases");
+      releaseRuntimeState.latestSectionEl = latestReleasesEl.closest("#dates");
       renderLatestReleasesForCurrentMode();
       ensureLatestReleasesPrintLifecycle();
     }
     if (latestReleasePlayerEl) {
-      renderLatestReleasePlayer(latestReleasePlayerEl, latestReleasedItem);
+      renderLatestReleasePlayer(latestReleasePlayerEl, latestStreamItem);
     }
     if (fullPastReleasesEl) {
       renderReleases(fullPastReleasesEl, past, {
@@ -1191,9 +1258,10 @@ async function loadReleases({
         showNotes: true,
         showAlternateTitle: true,
         showAbstract: true,
+        showEmbed: true,
         yearRange: pastYearRange,
         tintRange: pastTintRange,
-        emptyText: "No past releases yet."
+        emptyText: "No past dates yet."
       });
     }
     if (fullUpcomingReleasesEl) {
@@ -1202,6 +1270,7 @@ async function loadReleases({
         showNotes: true,
         showAlternateTitle: true,
         showAbstract: true,
+        showEmbed: true,
         yearRange: upcomingYearRange,
         tintRange: upcomingTintRange,
         invertTint: true,
@@ -1234,7 +1303,7 @@ async function loadReleases({
       releaseRuntimeState.latestItems = [];
       releaseRuntimeState.latestOptions = {};
       releaseRuntimeState.latestReleasesEl = latestReleasesEl;
-      releaseRuntimeState.latestSectionEl = latestReleasesEl.closest("#releases");
+      releaseRuntimeState.latestSectionEl = latestReleasesEl.closest("#dates");
       renderLatestReleasesForCurrentMode();
       ensureLatestReleasesPrintLifecycle();
     }
@@ -1244,7 +1313,7 @@ async function loadReleases({
     if (fullPastReleasesEl) {
       renderReleases(fullPastReleasesEl, [], {
         limit: 0,
-        emptyText: "No past releases yet."
+        emptyText: "No past dates yet."
       });
     }
     if (fullUpcomingReleasesEl) {
@@ -1279,7 +1348,7 @@ export function initReleases({
   releasesUrl = DEFAULT_RELEASES_URL,
   upcomingContainerId = "upcoming-releases",
   latestContainerId = "latest-releases",
-  latestReleasePlayerContainerId = "latest-release-player",
+  latestReleasePlayerContainerId = "latest-stream-player",
   allContainerId = "all-releases",
   fullPastContainerId = "past-releases",
   fullUpcomingContainerId = "upcoming-releases-full",
