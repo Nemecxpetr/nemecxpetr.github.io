@@ -1240,6 +1240,9 @@
     // Which picker "+ photos" opens. Some browsers (Opera on Samsung) get nothing back from the
     // gallery picker that "image/*" opens; then the next tap tries the next one, and the one that
     // works is remembered in this browser.
+    // only Opera needs it (Chrome, also on Samsung, returns the photos fine), so elsewhere closing
+    // the picker on purpose doesn't switch anything
+    const PICKER_FALLBACK = /\bOPR\/|\bOpera\b/.test(navigator.userAgent);
     const PHOTO_PICKERS = [
       { accept: "image/*", what: "gallery picker" },
       { accept: "image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif,.jpg,.jpeg,.png,.webp,.heic,.heif",
@@ -1263,9 +1266,6 @@
     };
     if (PICKER_FALLBACK) showPickerLevel();
     $("d-picker-reset").addEventListener("click", () => { setPickerLevel(0); setStatus("“+ photos” opens the gallery picker again."); });
-    // only Opera needs it (Chrome, also on Samsung, returns the photos fine), so elsewhere closing
-    // the picker on purpose doesn't switch anything
-    const PICKER_FALLBACK = /\bOPR\/|\bOpera\b/.test(navigator.userAgent);
     $("d-photos-btn").addEventListener("click", () => {
       const level = PICKER_FALLBACK ? pickerLevel() : 0;
       pickFiles({

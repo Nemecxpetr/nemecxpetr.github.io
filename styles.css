@@ -849,6 +849,22 @@ body[data-release-page="true"].print-mode .release-secondary-action {
   outline-offset: 2px;
 }
 
+/* dates.html: a card with documentation opens it on click (js/releases.js makeCardOpenDocs) */
+.work.release.release-opens-docs {
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.work.release.release-opens-docs:hover {
+  border-color: currentColor;
+  --release-hover-wash: var(--release-col-hover);
+}
+
+.work.release.release-opens-docs:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .release-focus-flash {
   animation: release-flash 1200ms ease-out 1;
 }

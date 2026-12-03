@@ -4,8 +4,8 @@
  * - Renders "upcoming", "past dates" and "latest stream" blocks on the home page, and the
  *   full list on dates.html (with each entry's player, if it has an `embed`)
  * - Computes a consistent side-column width based on longest link word
- * - Past entries with documentation (`"docs": true`, see release-docs.js) lead with a
- *   "Documentation" link to event.html; their own primary link moves to the secondary links
+ * - Entries with documentation (`"docs": true`, see release-docs.js): the whole card opens
+ *   event.html (clicks on the card's own links and players still do their own thing)
  */
 
 import { fetchAllReleases, STATIC_RELEASES_URL } from "./releases-source.js";
@@ -669,15 +669,6 @@ function createReleaseCard(item, options) {
   if (allowLinks) {
     let primary = getPrimaryReleaseLink(item);
     let secondaryLinks = getSecondaryReleaseLinks(item, primary);
-    if (hasDocs(item)) {
-      const docsLink = { label: "Documentation", url: docsHref(item), platform: "docs" };
-      if (isUpcoming) {
-        secondaryLinks = [docsLink, ...secondaryLinks];
-      } else {
-        secondaryLinks = primary ? [primary, ...secondaryLinks] : secondaryLinks;
-        primary = docsLink;
-      }
-    }
 
     if (primary || secondaryLinks.length) {
       const actions = document.createElement("div");
@@ -719,6 +710,10 @@ function createReleaseCard(item, options) {
     card.classList.add("release-has-embed");
     card.appendChild(createReleaseEmbed(embed, titleText || event || "Release"));
   }
+  // With documentation the whole card opens it (its own links and players still work).
+  if (allowLinks && hasDocs(item)) {
+    makeCardOpenDocs(card, docsHref(item), titleText || event || "this date");
+  }
   if (typeof opts.cardHref === "string" && opts.cardHref && !allowLinks) {
     const cardLink = document.createElement("a");
     cardLink.className = "release-card-link";
@@ -729,6 +724,29 @@ function createReleaseCard(item, options) {
   }
 
   return card;
+}
+
+/** A card that holds its own links / players can't be one <a>: clicks outside those open `href`. */
+function makeCardOpenDocs(card, href, label) {
+  card.classList.add("release-opens-docs");
+  card.tabIndex = 0;
+  card.setAttribute("role", "link");
+  card.setAttribute("aria-label", `Open the documentation of ${label}`);
+  const open = (newTab) => {
+    if (newTab) window.open(href, "_blank", "noopener");
+    else window.location.href = href;
+  };
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("a, button, iframe, video, audio, input, select, textarea")) return;
+    if (String(window.getSelection && window.getSelection()).trim()) return; // selecting text
+    open(event.ctrlKey || event.metaKey);
+  });
+  card.addEventListener("auxclick", (event) => {
+    if (event.button === 1 && !event.target.closest("a, iframe")) open(true);
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target === card) open(event.ctrlKey || event.metaKey);
+  });
 }
 
 function renderReleases(target, items, options) {
