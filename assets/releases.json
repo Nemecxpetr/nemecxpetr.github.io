@@ -1,4 +1,23 @@
 [
+  {
+    "id": "2026-12-12-samou-zimou-ani-nevidim",
+    "date": "2026-12-12",
+    "dateEnd": null,
+    "title": "samou zimou ani nevidím",
+    "event": "Le Placard Brno Headphone Festival",
+    "type": "performance",
+    "format": "live set",
+    "artistRoles": ["composer", "live-electronics", "performer", "improviser"],
+    "venue": "Rello",
+    "city": "Brno",
+    "country": "Czech Republic",
+    "collaborators": [],
+    "links": {
+      "primary": null,
+      "secondary": []
+    },
+    "firebaseId": "-P7Hu-XPIojo6xzEx-Yt"
+  },
   { "id": "2026-12-09-zabki", "docs": true,
     "date": "2026-12-09",
     "dateEnd": null,
