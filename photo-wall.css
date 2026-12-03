@@ -1,0 +1,146 @@
+/* Photo wall (js/photo-wall.js): photos.html and the event documentation pages.
+   Pages set the colours with the variables below. */
+:root {
+  --photo-accent: #fff;
+  --photo-tag-bg: rgba(0, 0, 0, 0.6);
+  --photo-viewer-tint: rgba(128, 128, 128, 0.12);
+}
+
+.photo-list {
+  column-width: clamp(220px, 30vw, 360px);
+  column-gap: 0;
+  width: 100%;
+  line-height: 0;
+}
+
+.photo-link {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  margin: 0;
+  break-inside: avoid;
+  line-height: 0;
+  vertical-align: top;
+}
+
+.photo-link img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* A few photos in one row (photo-wall.js sets each photo's flex from its aspect ratio) */
+.photo-list.photo-row {
+  display: flex;
+  column-width: auto;
+  max-width: min(100%, var(--photo-row-max, 100%));
+}
+
+.photo-row .photo-link {
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .photo-list.photo-row {
+    flex-direction: column;
+    max-width: 100%;
+  }
+
+  .photo-row .photo-link {
+    flex: none !important;
+  }
+}
+
+.photo-credit {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  z-index: 1;
+  line-height: 1.3;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  color: var(--photo-accent);
+  background: var(--photo-tag-bg);
+  padding: 0.15rem 0.4rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: var(--photo-viewer-tint);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.viewer[aria-hidden="false"] {
+  display: flex;
+}
+
+.viewer-frame {
+  position: relative;
+  line-height: 0;
+}
+
+.viewer-image {
+  display: block;
+  width: auto;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+}
+
+.viewer:has(.viewer-caption:not([hidden])) .viewer-image {
+  max-height: calc(100vh - 5rem);
+}
+
+.viewer-credit {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 2;
+  line-height: 1.3;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: var(--photo-accent);
+  background: var(--photo-tag-bg);
+  padding: 0.2rem 0.5rem;
+}
+
+.viewer-caption {
+  margin: 0;
+  max-width: min(60ch, calc(100vw - 2rem));
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--photo-caption, var(--photo-accent));
+}
+
+.viewer-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0.25rem 0.35rem;
+  border: 0;
+  background: transparent;
+  color: var(--photo-accent);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .photo-list {
+    column-width: clamp(260px, 28vw, 360px);
+  }
+}
