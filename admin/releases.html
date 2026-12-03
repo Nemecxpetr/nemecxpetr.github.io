@@ -285,6 +285,7 @@
 
         <div class="addbar">
           <button type="button" class="small" id="d-photos-btn">+ photos</button>
+          <button type="button" class="small" id="d-photos-any-btn">+ photos from files</button>
           <button type="button" class="small" data-add="note">+ note</button>
           <button type="button" class="small" data-add="video">+ video link</button>
           <button type="button" class="small" data-add="audio">+ audio link</button>
@@ -1127,6 +1128,7 @@
       const copies = [];
       for (const [n, file] of files.entries()) {
         if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); continue; }
+        if (file.type && !/^image\//.test(file.type)) { alert(`${file.name}: not a photo (${file.type}). Use “+ file” for documents.`); continue; }
         setStatus(`reading photo ${n + 1} of ${files.length}…`, "", true);
         try {
           const blob = new Blob([await withTimeout(file.arrayBuffer(), 60000, "reading the file")], { type: file.type });
@@ -1161,45 +1163,61 @@
     // Every step shows a message, so a picker that does nothing is visible as such.
     const PICK_FLAG = "releasesAdmin.picking";
     // shown under the add buttons: tells whether the phone has this version or a cached older one
-    $("admin-version").textContent = "(page version 2026-12-03 b)";
+    $("admin-version").textContent = "(page version 2026-12-03 c)";
     const errText = (error) => (error && error.message ? error.message : String(error));
+    let stopPicker = () => {};
     function pickFiles({ accept = "", multiple = false }, onFiles) {
+      stopPicker();
       const holder = $("d-pickers");
       holder.replaceChildren();
       const input = document.createElement("input");
       input.type = "file";
       if (accept) input.accept = accept;
       input.multiple = multiple;
-      holder.append(input);
-      let handled = false;
-      const done = () => {
-        handled = true;
+      holder.append(input); // stays until the next tap: never removed while photos may still arrive
+      let taken = false;
+      let emptyTimer = null;
+      const clearFlag = () => {
         try { sessionStorage.removeItem(PICK_FLAG); } catch { /* private mode */ }
       };
-      input.addEventListener("change", async () => {
-        if (handled) return;
-        done();
+      // Some phones report "cancel" (or an empty change) first and deliver the photos a moment
+      // later, or deliver them without any event: so every signal just checks for files.
+      const take = async () => {
         const files = [...(input.files || [])];
-        if (!files.length) {
-          setStatus("Nothing came through from the picker. Try again, or pick from Files instead of the gallery.", "err", true);
-          input.remove();
-          return;
-        }
+        if (taken || !files.length) return;
+        taken = true;
+        clearTimeout(emptyTimer);
+        clearFlag();
+        stopPicker();
         setStatus(`got ${files.length} file(s), reading…`, "", true);
         try {
           await onFiles(files);
         } catch (error) {
           setStatus(`Adding failed: ${errText(error)}`, "err", true);
-        } finally {
-          input.remove();
         }
-      });
-      input.addEventListener("cancel", () => {
-        if (handled) return;
-        done();
-        setStatus("Picker closed, nothing chosen.");
-        input.remove();
-      });
+      };
+      const nothingYet = () => {
+        clearFlag();
+        clearTimeout(emptyTimer);
+        emptyTimer = setTimeout(() => {
+          if (taken || (input.files && input.files.length)) { take(); return; }
+          setStatus(multiple && accept
+            ? "The picker gave back no photos. Try “+ photos from files” (it uses the phone's file browser), or pick one photo at a time."
+            : "The picker gave back nothing.", "err", true);
+        }, 2000);
+      };
+      const onEvent = () => { if (input.files && input.files.length) take(); else nothingYet(); };
+      input.addEventListener("change", onEvent);
+      input.addEventListener("input", onEvent);
+      input.addEventListener("cancel", onEvent);
+      const onReturn = () => { if (document.visibilityState === "visible") setTimeout(take, 600); };
+      document.addEventListener("visibilitychange", onReturn);
+      window.addEventListener("focus", onReturn);
+      stopPicker = () => {
+        document.removeEventListener("visibilitychange", onReturn);
+        window.removeEventListener("focus", onReturn);
+        stopPicker = () => {};
+      };
       try { sessionStorage.setItem(PICK_FLAG, String(Date.now())); } catch { /* private mode */ }
       setStatus("opening the picker…", "", true);
       input.click();
@@ -1215,6 +1233,8 @@
     } catch { /* private mode */ }
 
     $("d-photos-btn").addEventListener("click", () => pickFiles({ accept: "image/*", multiple: true }, addPhotos));
+    // no type filter: the phone's own file browser, for photos the gallery picker won't hand over
+    $("d-photos-any-btn").addEventListener("click", () => pickFiles({ multiple: true }, addPhotos));
     $("d-file-btn").addEventListener("click", () => pickFiles({}, (files) => addOneFile(files[0])));
 
     async function addOneFile(file) {
