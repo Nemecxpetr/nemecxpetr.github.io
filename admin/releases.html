@@ -294,6 +294,10 @@
           <button type="button" class="small" id="d-file-btn">+ file</button>
           <div id="d-pickers"></div>
         </div>
+        <div class="hint hidden" id="d-picker-info">
+          <span id="d-picker-text"></span>
+          <button type="button" class="small" id="d-picker-reset">back to the gallery picker</button>
+        </div>
         <div class="hint">Photos are resized here (longest side 1600 px) and their location data is removed. Videos and recordings: upload to YouTube / Vimeo / SoundCloud / Google Drive and add the link. <span id="admin-version"></span></div>
 
         <div id="d-budget" class="budget"></div>
@@ -1163,10 +1167,10 @@
     // Every step shows a message, so a picker that does nothing is visible as such.
     const PICK_FLAG = "releasesAdmin.picking";
     // shown under the add buttons: tells whether the phone has this version or a cached older one
-    $("admin-version").textContent = "(page version 2026-12-03 d)";
+    $("admin-version").textContent = "(page version 2026-12-03 f)";
     const errText = (error) => (error && error.message ? error.message : String(error));
     let stopPicker = () => {};
-    function pickFiles({ accept = "", multiple = false }, onFiles) {
+    function pickFiles({ accept = "", multiple = false, onEmpty = null }, onFiles) {
       stopPicker();
       const holder = $("d-pickers");
       holder.replaceChildren();
@@ -1201,6 +1205,7 @@
         clearTimeout(emptyTimer);
         emptyTimer = setTimeout(() => {
           if (taken || (input.files && input.files.length)) { take(); return; }
+          if (onEmpty) { onEmpty(); return; }
           setStatus(multiple && accept
             ? "The picker gave back no photos. Try “+ photos from files” (it uses the phone's file browser), or pick one photo at a time."
             : "The picker gave back nothing.", "err", true);
@@ -1232,7 +1237,51 @@
       }
     } catch { /* private mode */ }
 
-    $("d-photos-btn").addEventListener("click", () => pickFiles({ accept: "image/*", multiple: true }, addPhotos));
+    // Which picker "+ photos" opens. Some browsers (Opera on Samsung) get nothing back from the
+    // gallery picker that "image/*" opens; then the next tap tries the next one, and the one that
+    // works is remembered in this browser.
+    const PHOTO_PICKERS = [
+      { accept: "image/*", what: "gallery picker" },
+      { accept: "image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif,.jpg,.jpeg,.png,.webp,.heic,.heif",
+        what: "file browser, photos only" },
+      { accept: "", what: "file browser" }
+    ];
+    const PICKER_PREF = "releasesAdmin.photoPicker";
+    const pickerLevel = () => {
+      let n = 0;
+      try { n = Number(localStorage.getItem(PICKER_PREF)) || 0; } catch { /* private mode */ }
+      return Math.min(Math.max(n, 0), PHOTO_PICKERS.length - 1);
+    };
+    const showPickerLevel = () => {
+      const level = pickerLevel();
+      $("d-picker-info").classList.toggle("hidden", level === 0);
+      $("d-picker-text").textContent = `In this browser “+ photos” opens the ${PHOTO_PICKERS[level].what}.`;
+    };
+    const setPickerLevel = (n) => {
+      try { if (n) localStorage.setItem(PICKER_PREF, String(n)); else localStorage.removeItem(PICKER_PREF); } catch { /* private mode */ }
+      showPickerLevel();
+    };
+    if (PICKER_FALLBACK) showPickerLevel();
+    $("d-picker-reset").addEventListener("click", () => { setPickerLevel(0); setStatus("“+ photos” opens the gallery picker again."); });
+    // only Opera needs it (Chrome, also on Samsung, returns the photos fine), so elsewhere closing
+    // the picker on purpose doesn't switch anything
+    const PICKER_FALLBACK = /\bOPR\/|\bOpera\b/.test(navigator.userAgent);
+    $("d-photos-btn").addEventListener("click", () => {
+      const level = PICKER_FALLBACK ? pickerLevel() : 0;
+      pickFiles({
+        accept: PHOTO_PICKERS[level].accept,
+        multiple: true,
+        onEmpty: !PICKER_FALLBACK ? null : () => {
+          if (level < PHOTO_PICKERS.length - 1) {
+            setPickerLevel(level + 1);
+            setStatus(`No photos came back from the ${PHOTO_PICKERS[level].what}. Tap “+ photos” again: it now opens the ${PHOTO_PICKERS[level + 1].what} instead (remembered in this browser). If you just closed it on purpose, that's fine too.`, "err", true);
+          } else {
+            setPickerLevel(0); // start over next time
+            setStatus("No photos came back from any picker. Try another browser (Chrome) for adding photos.", "err", true);
+          }
+        }
+      }, addPhotos);
+    });
     // no type filter: the phone's own file browser, for photos the gallery picker won't hand over
     $("d-photos-any-btn").addEventListener("click", () => pickFiles({ multiple: true }, addPhotos));
     $("d-file-btn").addEventListener("click", () => pickFiles({}, (files) => addOneFile(files[0])));

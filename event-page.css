@@ -1,0 +1,196 @@
+/* Event documentation (event.html, js/event-page.js): the photos.html look.
+   Black page, yellow monospace text, full width; the event info, texts, players and photos
+   are tiles of one gapless masonry wall (photo-wall.css), shuffled on every visit. */
+:root {
+  color-scheme: dark;
+  --accent: #ffcf33;
+  --accent-dim: rgba(255, 207, 51, 0.62);
+  --tile-line: rgba(255, 207, 51, 0.28);
+  --photo-accent: #ffcf33;
+  --photo-tag-bg: rgba(0, 0, 0, 0.6);
+  --photo-viewer-tint: rgba(255, 255, 0, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 0;
+  background: #000;
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  line-height: 1.6;
+}
+
+main {
+  width: 100%;
+  padding: 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1rem, 3vw, 1.25rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+p { margin: 0; }
+
+.page-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.back-link {
+  flex: 0 0 auto;
+  font-size: clamp(0.8rem, 2.4vw, 0.95rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.status {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.95rem, 2.6vw, 1rem);
+}
+
+.status a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---- the wall: gapless masonry, one column per ~400 px (at most one per tile), filled by the
+   script into the shortest column; overrides the CSS columns photo-wall.css gives .photo-list */
+.event-wall.photo-list,
+.event-wall {
+  display: flex;
+  align-items: flex-start;
+  column-width: auto;
+  column-count: auto;
+  width: 100%;
+  line-height: 0;
+}
+
+.wall-column {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tile {
+  display: block;
+  width: 100%;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.event-wall .photo-link { display: block; }
+
+.rule {
+  display: block;
+  margin: 0.4rem 0;
+  border-top: 1px solid currentColor;
+}
+
+/* text tiles: info, intro, notes, links, files */
+.tile-text {
+  padding: 1rem 1.1rem 1.1rem;
+  outline: 1px solid var(--tile-line);
+  outline-offset: -1px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.tile-text > * + * { margin-top: 0.7rem; }
+
+.tile-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-dim);
+}
+
+.tile-dim { color: var(--accent-dim); }
+
+.tile-text .event-text a,
+.tile-text .event-text a:visited {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* intro / notes keep their own spacing and line breaks (ASCII layouts) */
+.tile-pre .event-text { white-space: pre-wrap; }
+
+.event-facts strong { font-weight: 700; }
+
+.event-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.75rem;
+}
+
+.event-links a::after { content: " \2197"; }
+.event-links a[href^="dates.html"]::after { content: ""; }
+.event-links a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.is-private { outline-style: dashed; }
+
+.event-private-tag {
+  margin-left: 0.5rem;
+  padding: 0 0.35rem;
+  border: 1px dashed currentColor;
+  font-size: 0.65rem;
+}
+
+/* link and file tiles */
+a.tile-link { display: block; }
+a.tile-link:hover { background: rgba(255, 207, 51, 0.08); }
+.tile-link-label { font-weight: 600; }
+.tile-link-label::after { content: " \2197"; font-weight: 400; }
+.tile-file .tile-link-label::after { content: " \2193"; }
+
+/* media tiles: players edge to edge, caption below */
+.tile-media { background: #000; }
+
+.player {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  line-height: 0;
+}
+
+.player.is-audio { aspect-ratio: auto; }
+
+.player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.tile-media video,
+.tile-media audio {
+  display: block;
+  width: 100%;
+}
+
+.tile-caption {
+  padding: 0.35rem 0.6rem 0.5rem;
+  font-size: 0.72rem;
+  color: var(--accent-dim);
+}
+
+/* photo tiles come from photo-wall.js (.photo-link) and sit in the same columns */
+.event-wall .photo-link { line-height: 0; }
+
+/* photos without a stored size: hold a 3:2 shape until they load, so the masonry can place them */
+.event-wall .photo-link img:not([width]) { aspect-ratio: auto 3 / 2; }

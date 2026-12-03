@@ -3,13 +3,13 @@
  *
  * Every entry in assets/releases.json has a stable `"id"` (e.g. "2026-11-24-melting-giants-brno").
  * An entry with `"docs": true` has a folder `events/<id>/` holding `docs.json` (the blocks, in
- * order) and its photos / files; the page `event.html?e=<id>` shows it.
+ * edit order) and its photos / files; the page `event.html?e=<id>` shows it.
  * Entries and documentation are added on admin/releases.html (phone or computer).
  * `node tools/check-docs.mjs` checks that ids, flags, folders and files agree.
  *
  * docs.json:
- *   { "layout": "flow" | "gallery",   (flow: blocks in order, runs of photos form a photo wall;
- *                                       gallery: all photos in one wall first, then the rest)
+ *   { "layout": "flow" | "gallery",   (the page shows every block as a tile of one wall, shuffled on
+ *                                       each visit; flow: all mixed, gallery: photos first, then the rest)
  *     "intro": "text",
  *     "blocks": [
  *       { "kind": "photo", "src": "01-soundcheck.webp", "w": 1600, "h": 1067, "caption": "", "credit": "@x" },

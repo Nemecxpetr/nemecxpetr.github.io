@@ -3,7 +3,8 @@
  *
  * The header (title, date, place, roles, collaborators, links) comes from releases.json, so it is
  * never typed twice; the blocks come from events/<id>/docs.json (see release-docs.js).
- * Photos use the photos.html wall (photo-wall.js).
+ * The page has the photos.html look (event-page.css): the info and every block are tiles of one
+ * gapless wall, shuffled on every visit; photos use photo-wall.js.
  * In the admin's own browser (signed in on admin/releases.html) private notes from the Firebase
  * database are shown too; nobody else ever loads Firebase here.
  */
@@ -83,8 +84,16 @@ function appendRichText(parent, text) {
   const paragraphs = String(text || "").replace(/\r\n/g, "\n").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   for (const para of paragraphs) {
     const p = el("p", "event-text");
+    let afterRule = false;
     para.split("\n").forEach((line, i) => {
-      if (i) p.appendChild(document.createElement("br"));
+      // a line of ____ / ---- / ==== is a divider: drawn as a rule the width of the tile
+      if (/^\s*[_\-=─]{8,}\s*$/.test(line)) {
+        p.appendChild(el("span", "rule"));
+        afterRule = true;
+        return;
+      }
+      if (i && !afterRule) p.appendChild(document.createElement("br"));
+      afterRule = false;
       let last = 0;
       for (const m of line.matchAll(/https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g)) {
         p.appendChild(document.createTextNode(line.slice(last, m.index)));
@@ -113,24 +122,24 @@ function hostLabel(url) {
   }
 }
 
-// ------------------------------------------------------------------ header
+// ------------------------------------------------------------------ info tile (from releases.json)
 
-function renderHeader(item, id) {
+function renderInfo(item, id) {
   const title = clean(item.title) || clean(item.event) || "Untitled";
   document.title = `${title} — Petr Němec`;
+  document.getElementById("event-title").textContent = title;
   const description = clean(item.abstract) || clean(item.context);
   if (description) {
     const meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute("content", description);
   }
 
-  const header = document.getElementById("event-header");
-  header.innerHTML = "";
-  header.appendChild(el("h1", "", title));
+  const tile = el("div", "tile tile-text event-info");
+  tile.appendChild(el("p", "tile-label", "documentation"));
   const alt = [item.titleEn, item.titleCs, item.titleSecondary, item.titleAlt].map(clean).find((t) => t && t !== title);
-  if (alt) header.appendChild(el("p", "event-subtitle", alt));
+  if (alt) tile.appendChild(el("p", "", alt));
   const event = clean(item.event);
-  if (event && event.toLowerCase() !== title.toLowerCase()) header.appendChild(el("p", "event-subtitle", event));
+  if (event && event.toLowerCase() !== title.toLowerCase()) tile.appendChild(el("p", "", event));
 
   const place = [clean(item.venue) || clean(item.place), clean(item.city), clean(item.country)].filter(Boolean).join(", ");
   const facts = [formatDateRange(item), clean(item.format) || clean(item.type), place].filter(Boolean);
@@ -140,41 +149,38 @@ function renderHeader(item, id) {
       if (i) line.appendChild(document.createTextNode(" | "));
       line.appendChild(i === 0 ? el("strong", "", fact) : document.createTextNode(fact));
     });
-    header.appendChild(line);
+    tile.appendChild(line);
   }
   const collaborators = formatCollaborators(item.collaborators);
-  if (collaborators) header.appendChild(el("p", "event-facts", `With ${collaborators}`));
+  if (collaborators) tile.appendChild(el("p", "tile-dim", `With ${collaborators}`));
 
   const roles = (Array.isArray(item.artistRoles) ? item.artistRoles : [])
     .map((r) => clean(r).replace(/-/g, " "))
     .filter((r) => r && r !== "release artist" && r !== "maker");
-  if (roles.length) header.appendChild(el("p", "event-facts event-roles", roles.join(" · ")));
+  if (roles.length) tile.appendChild(el("p", "tile-dim", roles.join(" · ")));
 
-  const about = el("div", "event-about");
-  appendRichText(about, clean(item.abstract));
-  appendRichText(about, clean(item.context) || clean(item.notes));
-  if (about.childNodes.length) header.appendChild(about);
+  appendRichText(tile, clean(item.abstract));
+  appendRichText(tile, clean(item.context) || clean(item.notes));
 
   const links = item.links && typeof item.links === "object" && !Array.isArray(item.links)
     ? [item.links.primary, ...(Array.isArray(item.links.secondary) ? item.links.secondary : [])]
     : Array.isArray(item.links) ? item.links : [];
-  const actions = el("div", "release-actions event-actions");
-  links.filter((l) => l && clean(l.url) && clean(l.label)).forEach((l, i) => {
-    actions.appendChild(makeLink(l.url, l.label, i === 0 ? "release-primary-action" : "release-secondary-action"));
-  });
-  actions.appendChild(makeLink(`dates.html?focus=${encodeURIComponent(id)}`, "All dates", "release-secondary-action"));
-  header.appendChild(actions);
+  const row = el("p", "event-links");
+  links.filter((l) => l && clean(l.url) && clean(l.label)).forEach((l) => row.appendChild(makeLink(l.url, l.label)));
+  row.appendChild(makeLink(`dates.html?focus=${encodeURIComponent(id)}`, "All dates"));
+  tile.appendChild(row);
+  return tile;
 }
 
-// ------------------------------------------------------------------ blocks
+// ------------------------------------------------------------------ tiles
 
 function caption(parent, text) {
   const value = clean(text);
-  if (value) parent.appendChild(el("p", "event-caption", value));
+  if (value) parent.appendChild(el("p", "tile-caption", value));
 }
 
 function iframePlayer(src, title, { video = true, height = 166 } = {}) {
-  const wrap = el("div", `embed release-embed ${video ? "release-embed-video" : "release-embed-audio"}`);
+  const wrap = el("div", `player${video ? "" : " is-audio"}`);
   if (!video) wrap.style.height = `${height}px`;
   const iframe = document.createElement("iframe");
   iframe.src = src;
@@ -187,17 +193,19 @@ function iframePlayer(src, title, { video = true, height = 166 } = {}) {
   return wrap;
 }
 
-function linkCard(url, label, note) {
-  const card = makeLink(url, "", "event-link-card");
-  card.appendChild(el("span", "event-link-label", clean(label) || hostLabel(url) || url));
+function linkTile(url, label, note, kind = "link") {
+  const tile = makeLink(url, "", `tile tile-text tile-link tile-${kind}`);
+  tile.appendChild(el("span", "tile-label", kind));
+  const name = el("p", "tile-link-label", clean(label) || hostLabel(url) || url);
+  tile.appendChild(name);
   const host = hostLabel(url);
-  if (host && clean(label)) card.appendChild(el("span", "event-link-host", host));
-  if (clean(note)) card.appendChild(el("span", "event-link-note", clean(note)));
-  return card;
+  if (host && clean(label)) tile.appendChild(el("p", "tile-dim", host));
+  if (clean(note)) tile.appendChild(el("p", "tile-dim", clean(note)));
+  return tile;
 }
 
 function renderMedia(block, title) {
-  const fig = el("figure", `event-block event-${block.kind}`);
+  const fig = el("figure", "tile tile-media");
   if (block.kind === "embed") {
     const src = clean(block.src);
     if (!src) return null;
@@ -217,71 +225,103 @@ function renderMedia(block, title) {
       media.preload = "metadata";
       fig.appendChild(media);
     } else {
-      fig.appendChild(linkCard(url, block.label || (block.kind === "video" ? "Watch" : "Listen"), ""));
+      return linkTile(url, block.label || (block.kind === "video" ? "Watch" : "Listen"), block.caption, block.kind);
     }
   }
   caption(fig, block.caption);
   return fig;
 }
 
-function renderNote(block) {
-  const note = el("article", `event-block event-note${block.private ? " is-private" : ""}`);
-  const head = [clean(block.title), formatDate(block.date)].filter(Boolean);
-  if (head.length || block.private) {
-    const h = el("p", "event-note-head", head.join(" · "));
-    if (block.private) h.appendChild(el("span", "event-private-tag", "private"));
-    note.appendChild(h);
-  }
-  appendRichText(note, block.text);
-  return note.childNodes.length ? note : null;
+function textTile(label, text, { head = "", isPrivate = false } = {}) {
+  const tile = el("article", `tile tile-text tile-pre${isPrivate ? " is-private" : ""}`);
+  const top = el("p", "tile-label", [label, head].filter(Boolean).join(" · "));
+  if (isPrivate) top.appendChild(el("span", "event-private-tag", "private"));
+  tile.appendChild(top);
+  appendRichText(tile, text);
+  return tile.childNodes.length > 1 ? tile : null;
 }
 
-function renderBlocks(container, id, docs, title) {
+function shuffle(values) {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/**
+ * Every block becomes a tile of one gapless wall (the photos.html look). The info tile comes
+ * first; the rest are shuffled on every visit ("gallery" layout: photos first, then the rest).
+ */
+function renderBlocks(container, id, docs, title, info) {
   container.innerHTML = "";
+  const tiles = [];
   if (docs.intro) {
-    const intro = el("div", "event-block event-intro");
-    appendRichText(intro, docs.intro);
-    container.appendChild(intro);
+    const intro = textTile("intro", docs.intro);
+    if (intro) tiles.push({ node: intro });
   }
-
-  const photo = (b) => ({ src: resolveSrc(id, b.src), credit: b.credit, caption: b.caption, width: Number(b.w), height: Number(b.h) });
-  const addWall = (photos) => {
-    if (!photos.length) return;
-    const wall = el("div", "event-photos");
-    renderPhotoWall(wall, photos, { maxColumns: 3 });
-    container.appendChild(wall);
-  };
-
-  let blocks = docs.blocks;
-  if (docs.layout === "gallery") {
-    addWall(blocks.filter((b) => b.kind === "photo").map(photo));
-    blocks = blocks.filter((b) => b.kind !== "photo");
-  }
-
-  let run = [];
-  for (const block of blocks) {
+  for (const block of docs.blocks) {
     if (block.kind === "photo") {
-      run.push(photo(block));
+      const src = resolveSrc(id, block.src);
+      if (src) tiles.push({ photo: { src, credit: block.credit, caption: block.caption, width: Number(block.w), height: Number(block.h) } });
       continue;
     }
-    addWall(run);
-    run = [];
     let node = null;
     if (block.kind === "video" || block.kind === "audio" || block.kind === "embed") node = renderMedia(block, title);
-    else if (block.kind === "note") node = renderNote(block);
-    else if (block.kind === "link" && clean(block.url)) node = linkCard(clean(block.url), block.label, block.caption);
+    else if (block.kind === "note") node = textTile("note", block.text, { head: [clean(block.title), formatDate(block.date)].filter(Boolean).join(" · "), isPrivate: block.private });
+    else if (block.kind === "link" && clean(block.url)) node = linkTile(clean(block.url), block.label, block.caption);
     else if (block.kind === "file" && clean(block.src)) {
       const label = clean(block.label) || clean(block.src).split("/").pop();
-      node = linkCard(resolveSrc(id, block.src), label, block.caption);
-      node.classList.add("event-file");
+      node = linkTile(resolveSrc(id, block.src), label, block.caption, "file");
     }
-    if (node) {
-      if (node.tagName === "A") node.classList.add("event-block");
-      container.appendChild(node);
-    }
+    if (node) tiles.push({ node });
   }
-  addWall(run);
+
+  const ordered = docs.layout === "gallery"
+    ? [...shuffle(tiles.filter((t) => t.photo)), ...shuffle(tiles.filter((t) => !t.photo))]
+    : shuffle(tiles);
+  if (info) ordered.unshift({ node: info });
+
+  // Photo tiles come from photo-wall.js; rendered into the wall itself so its click handler
+  // (open full size) keeps working after they are moved into the columns.
+  const photos = ordered.filter((t) => t.photo).map((t) => t.photo);
+  renderPhotoWall(container, photos);
+  const links = new Map([...container.querySelectorAll(".photo-link")].map((a) => [a.dataset.photoSrc, a]));
+  wallTiles = ordered.map((t) => (t.photo ? links.get(t.photo.src) : t.node)).filter(Boolean);
+  wallColumns = 0;
+  layoutWall(container);
+  return tiles.length;
 }
+
+// ------------------------------------------------------------------ masonry
+
+const TILE_WIDTH = 400; // px: about one column per 400 px of screen, at most one per tile
+let wallTiles = [];
+let wallColumns = 0;
+
+/** Gapless masonry: each tile goes into the currently shortest column. */
+function layoutWall(container, force = false) {
+  const columns = Math.max(1, Math.min(wallTiles.length, Math.round(container.clientWidth / TILE_WIDTH) || 1));
+  if (columns === wallColumns && !force) return;
+  wallColumns = columns;
+  const cols = Array.from({ length: columns }, () => el("div", "wall-column"));
+  container.replaceChildren(...cols);
+  for (const tile of wallTiles) {
+    const shortest = cols.reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a));
+    shortest.appendChild(tile);
+  }
+}
+
+let wallResize = 0;
+addEventListener("resize", () => {
+  clearTimeout(wallResize);
+  wallResize = setTimeout(() => {
+    const container = document.getElementById("event-blocks");
+    if (container && wallTiles.length) layoutWall(container);
+  }, 200);
+});
+
 
 /** Insert private notes ([{ text, date, pos }]) at their positions in the full block list. */
 function withPrivateNotes(docs, notes) {
@@ -335,6 +375,16 @@ function showStatus(text, withDatesLink = true) {
   }
 }
 
+// Back: to the page that opened this one (dates, CV, home), else to the dates list.
+document.querySelector("[data-back]")?.addEventListener("click", (event) => {
+  let sameSite = false;
+  try { sameSite = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch { /* no referrer */ }
+  if (sameSite && history.length > 1) {
+    event.preventDefault();
+    history.back();
+  }
+});
+
 async function init() {
   const container = document.getElementById("event-blocks");
   if (!container) return;
@@ -355,7 +405,7 @@ async function init() {
     showStatus("This event isn't listed (anymore).");
     return;
   }
-  renderHeader(item, id);
+  const info = renderInfo(item, id);
   const title = clean(item.title) || clean(item.event) || "Event";
 
   let docs = { layout: "flow", intro: "", blocks: [] };
@@ -365,13 +415,13 @@ async function init() {
   } catch (error) {
     console.warn("event: docs.json unavailable", error);
   }
-  renderBlocks(container, id, docs, title);
+  renderBlocks(container, id, docs, title, info);
   if (!docs.blocks.length && !docs.intro) showStatus("No documentation yet.", false);
 
   const privateNotes = await loadPrivateNotes(id);
   if (privateNotes.length) {
     document.getElementById("event-status").hidden = true;
-    renderBlocks(container, id, withPrivateNotes(docs, privateNotes), title);
+    renderBlocks(container, id, withPrivateNotes(docs, privateNotes), title, info);
   }
 }
 
