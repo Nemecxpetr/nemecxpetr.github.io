@@ -1,0 +1,22 @@
+# Checks that assets/releases.json and events/<id>/ agree (ids, docs flags, files).
+# A red cross here means something on the site points at something that isn't there;
+# the site itself still deploys. Run the same check locally: node tools/check-docs.mjs
+name: check docs
+
+on:
+  push:
+    paths:
+      - "assets/releases.json"
+      - "events/**"
+      - "tools/check-docs.mjs"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/check-docs.mjs

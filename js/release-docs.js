@@ -1,0 +1,142 @@
+/**
+ * Event documentation: shared helpers.
+ *
+ * Every entry in assets/releases.json has a stable `"id"` (e.g. "2026-11-24-melting-giants-brno").
+ * An entry with `"docs": true` has a folder `events/<id>/` holding `docs.json` (the blocks, in
+ * order) and its photos / files; the page `event.html?e=<id>` shows it.
+ * Entries and documentation are added on admin/releases.html (phone or computer).
+ * `node tools/check-docs.mjs` checks that ids, flags, folders and files agree.
+ *
+ * docs.json:
+ *   { "layout": "flow" | "gallery",   (flow: blocks in order, runs of photos form a photo wall;
+ *                                       gallery: all photos in one wall first, then the rest)
+ *     "intro": "text",
+ *     "blocks": [
+ *       { "kind": "photo", "src": "01-soundcheck.webp", "w": 1600, "h": 1067, "caption": "", "credit": "@x" },
+ *       { "kind": "video", "url": "https://youtu.be/…", "caption": "" },        (YouTube, Vimeo, Drive, .mp4)
+ *       { "kind": "audio", "url": "https://soundcloud.com/…", "caption": "" },  (SoundCloud, .mp3)
+ *       { "kind": "embed", "src": "https://…player…", "height": 300, "caption": "" },
+ *       { "kind": "link",  "url": "https://…", "label": "Review", "caption": "" },
+ *       { "kind": "note",  "text": "…", "date": "2026-11-25" },
+ *       { "kind": "file",  "src": "programme.pdf", "label": "Programme" } ] }
+ *
+ * Private notes are not in the repo: they live in the Firebase database under
+ * `private/docs/<id>` (readable only by the admin account) and appear on the event page only
+ * for that account.
+ */
+
+export const EVENTS_DIR = "events";
+export const DOCS_FILE = "docs.json";
+export const PRIVATE_DOCS_PATH = "private/docs";
+/** Set by admin/releases.html after signing in, so the public event page only loads Firebase
+ *  (to show private notes) in the admin's own browser. */
+export const ADMIN_BROWSER_FLAG = "releasesAdmin.signedIn";
+export const BLOCK_KINDS = ["photo", "video", "audio", "embed", "link", "note", "file"];
+
+export function slugify(value, maxLength = 40) {
+  const slug = String(value || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug.slice(0, maxLength).replace(/-+$/g, "");
+}
+
+/** "<date>-<slug of title or event>", made unique against `taken` (a Set of ids). */
+export function makeReleaseId(item, taken = new Set()) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(item && item.date)) ? item.date : "undated";
+  const slug = slugify((item && (item.title || item.event)) || "") || "event";
+  const base = `${date}-${slug}`;
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  return id;
+}
+
+export function isValidReleaseId(id) {
+  return typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(id);
+}
+
+export function hasDocs(item) {
+  return Boolean(item && item.docs === true && isValidReleaseId(item.id));
+}
+
+/** Relative link to the documentation page (prefix it with the site URL for PDFs). */
+export function docsHref(item) {
+  return hasDocs(item) ? `event.html?e=${encodeURIComponent(item.id)}` : "";
+}
+
+export function eventFolder(id, base = "") {
+  return `${base}${EVENTS_DIR}/${id}/`;
+}
+
+function parseUrl(url) {
+  try {
+    return new URL(String(url || "").trim());
+  } catch {
+    return null;
+  }
+}
+
+function parseStartSeconds(value) {
+  if (!value) return 0;
+  if (/^\d+$/.test(value)) return Number(value);
+  const m = String(value).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  return m ? (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0) : 0;
+}
+
+/**
+ * What a pasted video/audio link can be shown as:
+ *   { type: "iframe", src, video: true|false, height }  or  { type: "video"|"audio", src }  or  null (show as a link)
+ */
+export function playerFromUrl(url, start = 0) {
+  const u = parseUrl(url);
+  if (!u) return null;
+  const host = u.hostname.replace(/^www\.|^m\./, "");
+  const path = u.pathname;
+
+  // YouTube
+  let yt = "";
+  if (host === "youtu.be") yt = path.slice(1).split("/")[0];
+  else if (/(^|\.)youtube(-nocookie)?\.com$/.test(host)) {
+    yt = u.searchParams.get("v") || (path.match(/^\/(?:embed|shorts|live)\/([^/?#]+)/) || [])[1] || "";
+  }
+  if (yt) {
+    const t = Number(start) || parseStartSeconds(u.searchParams.get("t") || u.searchParams.get("start"));
+    return { type: "iframe", video: true, src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(yt)}${t ? `?start=${t}` : ""}` };
+  }
+  // Vimeo
+  if (host === "vimeo.com" || host === "player.vimeo.com") {
+    const id = (path.match(/(\d{5,})/) || [])[1];
+    if (id) return { type: "iframe", video: true, src: `https://player.vimeo.com/video/${id}` };
+  }
+  // Google Drive file (share it as "anyone with the link")
+  if (host === "drive.google.com") {
+    const id = (path.match(/\/file\/d\/([^/]+)/) || [])[1] || u.searchParams.get("id");
+    if (id) return { type: "iframe", video: true, src: `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview` };
+  }
+  // SoundCloud
+  if (host === "soundcloud.com" || host === "on.soundcloud.com") {
+    return {
+      type: "iframe",
+      video: false,
+      height: 166,
+      src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(u.href)}&color=%23e8bc88&auto_play=false&show_comments=false&show_user=true&show_reposts=false&visual=false`
+    };
+  }
+  // Direct media files
+  if (/\.(mp4|webm|mov|m4v)$/i.test(path)) return { type: "video", src: u.href };
+  if (/\.(mp3|ogg|wav|m4a|flac|aac)$/i.test(path)) return { type: "audio", src: u.href };
+  return null;
+}
+
+/** Turn a docs.json value into the list of blocks the page can show (unknown/broken ones dropped). */
+export function normalizeDocs(raw) {
+  const docs = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const blocks = Array.isArray(docs.blocks) ? docs.blocks : Array.isArray(raw) ? raw : [];
+  return {
+    layout: docs.layout === "gallery" ? "gallery" : "flow",
+    intro: typeof docs.intro === "string" ? docs.intro : "",
+    blocks: blocks.filter((b) => b && typeof b === "object" && BLOCK_KINDS.includes(b.kind))
+  };
+}

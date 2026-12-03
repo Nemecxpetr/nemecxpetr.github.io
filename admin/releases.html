@@ -119,6 +119,27 @@
     dialog .savebar { position: sticky; margin: 24px -16px 0; }
     .savebar button { flex: 1; max-width: 240px; }
     .hidden { display: none !important; }
+
+    /* documentation editor */
+    .block { border: 1px solid var(--hairline); padding: 6px 12px 12px; margin-top: 12px; }
+    .block.is-private { border-style: dashed; }
+    .block-head { display: flex; align-items: center; gap: 6px; }
+    .block-kind { flex: 1; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+    .block-head button { min-width: 40px; }
+    .block .thumb { display: block; max-width: 100%; max-height: 220px; margin-top: 8px; }
+    .addbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+    label.filebtn {
+      display: inline-flex; align-items: center; margin: 0; cursor: pointer;
+      color: var(--fg); font-size: 14px; min-height: 36px; padding: 6px 10px;
+      border: 1px solid var(--hairline); border-radius: 2px; background: var(--card);
+    }
+    .budget { font-size: 13px; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--hairline); }
+    .budget p { margin: 4px 0; }
+    .warn { color: #b26a00; }
+    .budget .danger { color: var(--danger); font-weight: bold; }
+    @media (prefers-color-scheme: dark) { .warn { color: #ffb74d; } }
+    #docs-filter { margin-bottom: 8px; }
+    .list .actions a.small { font-size: 14px; text-align: center; padding: 6px 0; }
     @media (max-width: 420px) { .row { grid-template-columns: 1fr; gap: 0; } }
   </style>
 </head>
@@ -132,7 +153,7 @@
   <main id="main" class="hidden">
     <div class="toolbar">
       <button id="btn-new" class="primary" type="button">+ new release</button>
-      <a href="../releases.html" target="_blank" rel="noopener"><button type="button">view site</button></a>
+      <a href="../dates.html" target="_blank" rel="noopener"><button type="button">view site</button></a>
       <button id="btn-merge" type="button">merge into releases.json</button>
     </div>
 
@@ -154,6 +175,11 @@
 
     <h2>added here (database)</h2>
     <ul id="remote-list" class="list"></ul>
+
+    <h2>documentation</h2>
+    <p class="hint">Photos, video/audio links, notes and files for an entry of releases.json (entries added above need merging first). Saving commits to GitHub with the token above; private notes go to the database only.</p>
+    <input type="text" id="docs-filter" placeholder="filter by title, place, year…" />
+    <ul id="docs-list" class="list"></ul>
 
     <details class="repo">
       <summary>in the repo (assets/releases.json): read only, use as template</summary>
@@ -227,6 +253,52 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-docs">
+    <form id="docs-form" autocomplete="off" novalidate>
+      <div class="form-head">
+        <h1 id="docs-title">documentation</h1>
+        <button type="button" class="small" data-close-docs>close</button>
+      </div>
+      <div class="hint" id="docs-sub"></div>
+      <div id="docs-loading" class="hint">loading…</div>
+
+      <div id="docs-body" class="hidden">
+        <div class="row">
+          <div>
+            <label for="d-layout">layout</label>
+            <select id="d-layout">
+              <option value="flow">flow: blocks in order</option>
+              <option value="gallery">gallery: all photos first</option>
+            </select>
+          </div>
+          <div></div>
+        </div>
+        <label for="d-intro">intro (optional)</label>
+        <textarea id="d-intro"></textarea>
+
+        <div id="d-blocks"></div>
+
+        <div class="addbar">
+          <label class="filebtn">+ photos<input type="file" id="d-photos" accept="image/*" multiple hidden /></label>
+          <button type="button" class="small" data-add="note">+ note</button>
+          <button type="button" class="small" data-add="video">+ video link</button>
+          <button type="button" class="small" data-add="audio">+ audio link</button>
+          <button type="button" class="small" data-add="link">+ link</button>
+          <button type="button" class="small" data-add="embed">+ embed</button>
+          <label class="filebtn">+ file<input type="file" id="d-file" hidden /></label>
+        </div>
+        <div class="hint">Photos are resized here (longest side 1600 px) and their location data is removed. Videos and recordings: upload to YouTube / Vimeo / SoundCloud / Google Drive and add the link.</div>
+
+        <div id="d-budget" class="budget"></div>
+      </div>
+
+      <div class="savebar">
+        <button type="button" data-close-docs>cancel</button>
+        <button type="submit" class="primary" id="d-save" disabled>save</button>
+      </div>
+    </form>
+  </dialog>
+
   <datalist id="dl-event"></datalist>
   <datalist id="dl-type"></datalist>
   <datalist id="dl-format"></datalist>
@@ -238,7 +310,11 @@
   <script type="module">
     import { FIREBASE_CONFIG, ADMIN_UID } from "../js/firebase-config.js";
     import { fetchStaticReleases, normalizeRemoteRelease, REMOTE_RELEASES_PATH } from "../js/releases-source.js";
-    import { mergeIntoReleasesText, firebaseIdsInText } from "../js/releases-merge.js";
+    import { mergeIntoReleasesText, firebaseIdsInText, setDocsFlagInText } from "../js/releases-merge.js";
+    import {
+      ADMIN_BROWSER_FLAG, DOCS_FILE, EVENTS_DIR, PRIVATE_DOCS_PATH,
+      isValidReleaseId, makeReleaseId, normalizeDocs, playerFromUrl, slugify
+    } from "../js/release-docs.js";
 
     const GH = { owner: "Nemecxpetr", repo: "nemecxpetr.github.io", branch: "main", path: "assets/releases.json" };
     const TOKEN_KEY = "releasesAdmin.githubToken";
@@ -327,6 +403,11 @@
     authApi.onAuthStateChanged(auth, (user) => {
       renderAuth(user);
       if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+      // lets event.html show private notes in this browser (it loads Firebase only when set)
+      try {
+        if (user && user.uid === ADMIN_UID) localStorage.setItem(ADMIN_BROWSER_FLAG, "1");
+        else localStorage.removeItem(ADMIN_BROWSER_FLAG);
+      } catch { /* private mode */ }
       if (!user) {
         $("main").classList.add("hidden");
         return;
@@ -356,7 +437,7 @@
       const sub = [item.event && item.event !== item.title ? item.event : "", place].filter(Boolean).join(" · ");
       return `
         <div class="meta">
-          <div class="date">${esc(item.date)}${item.dateEnd ? ` → ${esc(item.dateEnd)}` : ""}${upcoming ? '<span class="tag up">upcoming</span>' : ""}${item.hidden ? '<span class="tag">hidden</span>' : ""}${item.cv ? '<span class="tag">cv</span>' : ""}${item._remoteId && isMerging(item._remoteId) ? '<span class="tag merging">merged, deploying…</span>' : ""}</div>
+          <div class="date">${esc(item.date)}${item.dateEnd ? ` → ${esc(item.dateEnd)}` : ""}${upcoming ? '<span class="tag up">upcoming</span>' : ""}${item.hidden ? '<span class="tag">hidden</span>' : ""}${item.cv ? '<span class="tag">cv</span>' : ""}${item.docs === true ? '<span class="tag merging">docs</span>' : ""}${item._remoteId && isMerging(item._remoteId) ? '<span class="tag merging">merged, deploying…</span>' : ""}</div>
           <div class="title">${esc(item.title)}</div>
           ${sub ? `<div class="sub">${esc(sub)}</div>` : ""}
         </div>
@@ -383,6 +464,7 @@
         .sort((a, b) => byDateDesc(a.item, b.item))
         .map(({ item, i }) => `<li>${itemHtml(item, `<button class="small" data-copy="${i}">copy</button>`)}</li>`)
         .join("");
+      renderDocsList();
     }
 
     document.addEventListener("click", async (event) => {
@@ -393,7 +475,7 @@
         if (item) openForm(item, t.dataset.edit);
       } else if (t.dataset.copy) {
         const src = staticItems[Number(t.dataset.copy)];
-        if (src) openForm({ ...src, date: "", dateEnd: null }, null);
+        if (src) openForm({ ...src, date: "", dateEnd: null, id: undefined, docs: undefined, firebaseId: undefined }, null);
       } else if (t.dataset.del) {
         const item = remote.find((r) => r._remoteId === t.dataset.del);
         if (!item || !confirm(`Delete “${item.title}” (${item.date})?`)) return;
@@ -414,7 +496,7 @@
 
     const FIELDS = ["date", "dateEnd", "title", "event", "type", "format", "venue", "city", "country", "abstract", "context", "cvAuthorRole"];
     const FORM_KEYS = new Set([...FIELDS, "artistRoles", "collaborators", "links", "cv", "hidden",
-      "releaseKey", "_remoteId", "_index", "_meta", "firebaseId"]);
+      "releaseKey", "_remoteId", "_index", "_meta", "firebaseId", "id", "docs"]);
 
     function renderRoles(extraRoles = []) {
       const roles = [...new Set([...KNOWN_ROLES, ...extraRoles])];
@@ -432,7 +514,7 @@
     function guessPlatform(url) {
       const u = String(url || "").toLowerCase();
       if (!u) return "";
-      if (u.startsWith("index.html") || u.startsWith("#") || u.includes("pjotrgerman.xyz")) return "portfolio";
+      if (u.startsWith("index.html") || u.startsWith("portfolio.html") || u.startsWith("#") || u.includes("pjotrgerman.xyz")) return "portfolio";
       const map = [
         ["facebook", /(^|\/\/|\.)(fb\.me|fb\.com|facebook\.com)/], ["instagram", /instagram\.com/],
         ["youtube", /youtu\.be|youtube\.com/], ["soundcloud", /soundcloud\.com/], ["bandcamp", /bandcamp\.com/],
@@ -506,6 +588,10 @@
       if (!v("title")) throw new Error("Title is required.");
       if (v("dateEnd") && v("dateEnd") < v("date")) throw new Error("End date is before the start date.");
       for (const k of FIELDS) if (v(k)) out[k] = v(k);
+      // stable id (documentation folder, links); kept when the title changes later
+      const prevId = editingId && remoteRaw[editingId] ? remoteRaw[editingId].id : "";
+      const taken = new Set([...staticItems.map((i) => i && i.id), ...remote.filter((r) => r._remoteId !== editingId).map((r) => r.id)].filter(Boolean));
+      out.id = isValidReleaseId(prevId) && !taken.has(prevId) ? prevId : makeReleaseId(out, taken);
       const roles = [...selectedRoles, ...splitList($("f-role-extra").value)];
       if (roles.length) out.artistRoles = [...new Set(roles)];
       const collaborators = splitList($("f-collaborators").value);
@@ -722,6 +808,537 @@
         setStatus(`Token test failed: ${error.message}`, "err", true);
       }
     };
+
+    // ---------------------------------------------------------- documentation
+    // events/<id>/docs.json + photos/files, committed in ONE commit together with the
+    // "docs": true flag in releases.json (Git Data API), so the site never points at
+    // something that isn't there. Private notes: database, private/docs/<id>.
+    const PHOTO_MAX_EDGE = 1600;
+    const PHOTO_QUALITY = 0.82;
+    const MB = 1024 * 1024;
+    const LIMITS = {
+      fileWarn: 1 * MB,        // a single photo/file this big gets a warning
+      fileMax: 25 * MB,        // refuse bigger files (GitHub isn't a video host)
+      folderWarn: 20 * MB,     // one event's folder
+      repoWarn: 700 * MB,      // GitHub: repositories should stay under 1 GB,
+      repoDanger: 900 * MB     // and a Pages site can't be bigger than 1 GB
+    };
+    const fmtMB = (bytes) => `${(bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0)} MB`;
+
+    const dlgDocs = $("dlg-docs");
+    let docState = null;        // { id, item, existing: Map(name → { size, url }), docsText, hadPrivate }
+    const newFiles = new Map(); // block uid → { name, blob, size, url }
+    let repoBytes = null;
+    let uidSeq = 0;
+
+    function renderDocsList() {
+      const q = $("docs-filter").value.trim().toLowerCase();
+      const rows = staticItems
+        .filter((item) => item && (!q || [item.title, item.event, item.venue, item.city, item.date].join(" ").toLowerCase().includes(q)))
+        .sort(byDateDesc)
+        .map((item) => {
+          const ok = isValidReleaseId(item.id);
+          const actions = ok
+            ? `<button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button>${item.docs === true ? `<a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>` : ""}`
+            : '<span class="hint">no "id" in releases.json</span>';
+          return `<li>${itemHtml(item, actions)}</li>`;
+        });
+      $("docs-list").innerHTML = rows.join("") || '<li class="empty">Nothing matches.</li>';
+    }
+    $("docs-filter").addEventListener("input", renderDocsList);
+    $("docs-list").addEventListener("click", (event) => {
+      const b = event.target.closest("[data-doc]");
+      if (b) openDocs(b.dataset.doc);
+    });
+
+    async function ghApi(token, method, path, body) {
+      const resp = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}${path}`, {
+        method,
+        cache: "no-store",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${token}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+          ...(body ? { "Content-Type": "application/json" } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const error = new Error(`GitHub ${resp.status}: ${data.message || resp.statusText}`);
+        error.status = resp.status;
+        throw error;
+      }
+      return data;
+    }
+    const encPath = (path) => path.split("/").map(encodeURIComponent).join("/");
+
+    const KIND_LABEL = { photo: "photo", video: "video link", audio: "audio link", embed: "embed (player URL)", link: "link", note: "note", file: "file" };
+
+    function blockHtml(kind, b) {
+      const f = (k, label, type = "text", extra = "") =>
+        `<label>${label}</label><input type="${type}" data-k="${k}" value="${esc(b[k] ?? "")}" ${extra} />`;
+      let body = "";
+      if (kind === "photo") {
+        body = `<img class="thumb" alt="" src="${esc(b._thumb || "")}" />${f("caption", "caption")}${f("credit", "credit (shown on the photo, e.g. @photographer)")}`;
+      } else if (kind === "video" || kind === "audio") {
+        body = `${f("url", kind === "video" ? "YouTube / Vimeo / Google Drive / .mp4 link" : "SoundCloud / .mp3 link (Bandcamp: use + embed)", "url", 'inputmode="url" placeholder="https://"')}
+          <div class="hint" data-player></div>${f("caption", "caption")}`;
+      } else if (kind === "embed") {
+        body = `${f("src", "player URL (the iframe src)", "url", 'inputmode="url" placeholder="https://"')}${f("height", "height in px (empty = 16:9 video)", "text", 'inputmode="numeric"')}${f("caption", "caption")}`;
+      } else if (kind === "link") {
+        body = `${f("label", "label")}${f("url", "url", "url", 'inputmode="url" placeholder="https://"')}${f("caption", "note under the link")}`;
+      } else if (kind === "note") {
+        body = `<div class="row"><div>${f("date", "date", "date")}</div><div>${f("title", "heading (optional)")}</div></div>
+          <label>text</label><textarea data-k="text">${esc(b.text || "")}</textarea>
+          <label class="check"><input type="checkbox" data-k="private" ${b.private ? "checked" : ""} /> private (only you see it; kept in the database, not on GitHub)</label>`;
+      } else if (kind === "file") {
+        body = `${f("label", "label")}${f("caption", "note")}`;
+      }
+      const size = kind === "photo" || kind === "file" ? ' <span class="hint" data-size></span>' : "";
+      return `<div class="block-head">
+          <span class="block-kind">${esc(KIND_LABEL[kind] || kind)}${b.src && kind !== "embed" ? ` · ${esc(b.src)}` : ""}${size}</span>
+          <button type="button" class="small" data-move="-1" aria-label="move up">↑</button>
+          <button type="button" class="small" data-move="1" aria-label="move down">↓</button>
+          <button type="button" class="small danger" data-remove-block aria-label="remove">✕</button>
+        </div>${body}`;
+    }
+
+    function addBlock(kind, b = {}, { scroll = false } = {}) {
+      const div = document.createElement("div");
+      div.className = `block${b.private ? " is-private" : ""}`;
+      div.dataset.kind = kind;
+      div.dataset.uid = `b${uidSeq += 1}`;
+      if (b.src && (kind === "photo" || kind === "file")) div.dataset.src = b.src;
+      if (kind === "photo" && b.w > 0 && b.h > 0) { div.dataset.w = String(b.w); div.dataset.h = String(b.h); }
+      div.innerHTML = blockHtml(kind, b);
+      $("d-blocks").append(div);
+      updatePlayerHint(div);
+      if (scroll) div.scrollIntoView({ behavior: "smooth", block: "center" });
+      return div;
+    }
+
+    function updatePlayerHint(div) {
+      const hint = div.querySelector("[data-player]");
+      if (!hint) return;
+      const url = div.querySelector('[data-k="url"]').value.trim();
+      hint.textContent = !url ? "" : playerFromUrl(url) ? "→ shown as a player" : "→ not a known player: shown as a link";
+    }
+
+    $("d-blocks").addEventListener("input", (event) => {
+      const div = event.target.closest(".block");
+      if (div && event.target.dataset.k === "url") updatePlayerHint(div);
+    });
+    $("d-blocks").addEventListener("change", (event) => {
+      const div = event.target.closest(".block");
+      if (div && event.target.dataset.k === "private") div.classList.toggle("is-private", event.target.checked);
+    });
+    $("d-blocks").addEventListener("click", (event) => {
+      const div = event.target.closest(".block");
+      if (!div) return;
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        const up = move.dataset.move === "-1";
+        const sibling = up ? div.previousElementSibling : div.nextElementSibling;
+        if (sibling) { if (up) sibling.before(div); else sibling.after(div); }
+      } else if (event.target.closest("[data-remove-block]")) {
+        if (!confirm("Remove this block?")) return;
+        const nf = newFiles.get(div.dataset.uid);
+        if (nf) { if (nf.url) URL.revokeObjectURL(nf.url); newFiles.delete(div.dataset.uid); }
+        div.remove();
+        renderBudget();
+      }
+    });
+    document.querySelectorAll("[data-add]").forEach((b) => {
+      b.onclick = () => addBlock(b.dataset.add, b.dataset.add === "note" ? { date: todayIso() } : {}, { scroll: true });
+    });
+
+    function uniqueName(base, ext) {
+      const taken = new Set(docState ? docState.existing.keys() : []);
+      for (const nf of newFiles.values()) taken.add(nf.name);
+      taken.add(DOCS_FILE);
+      const stem = slugify(base, 40) || "file";
+      let name = `${stem}.${ext}`;
+      for (let n = 2; taken.has(name); n += 1) name = `${stem}-${n}.${ext}`;
+      return name;
+    }
+
+    function canvasToBlob(canvas, type, quality) {
+      return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+    }
+    async function decodeImage(file) {
+      try {
+        return await createImageBitmap(file, { imageOrientation: "from-image" });
+      } catch {
+        const url = URL.createObjectURL(file);
+        try {
+          return await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error("can't read this image (HEIC? export it as JPEG)"));
+            img.src = url;
+          });
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+      }
+    }
+    /** Resize to PHOTO_MAX_EDGE and re-encode, which drops EXIF (including GPS).
+     *  WebP where the browser can make it, else JPEG. */
+    async function processPhoto(file) {
+      const img = await decodeImage(file);
+      const w0 = img.width || img.naturalWidth;
+      const h0 = img.height || img.naturalHeight;
+      const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(w0, h0));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w0 * scale);
+      canvas.height = Math.round(h0 * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      if (img.close) img.close();
+      let blob = await canvasToBlob(canvas, "image/webp", PHOTO_QUALITY);
+      let ext = "webp";
+      if (!blob || blob.type !== "image/webp") {
+        blob = await canvasToBlob(canvas, "image/jpeg", PHOTO_QUALITY);
+        ext = "jpg";
+      }
+      if (!blob) throw new Error("couldn't encode it");
+      return { blob, ext, w: canvas.width, h: canvas.height };
+    }
+
+    function isMediaFile(file) {
+      return /^(video|audio)\//.test(file.type) || /\.(mp4|mov|m4v|webm|avi|mkv|mp3|wav|aif|aiff|flac|m4a|ogg)$/i.test(file.name);
+    }
+    const stemOf = (name) => name.replace(/\.[^.]+$/, "");
+    const MEDIA_HINT = "video/audio files don't go into the repo. Upload it (YouTube, Vimeo, SoundCloud, Google Drive) and add it as a link.";
+
+    async function addPhotos(files) {
+      let last = null;
+      for (const file of files) {
+        if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); continue; }
+        setStatus(`processing ${file.name}…`, "", true);
+        try {
+          const { blob, ext, w, h } = await processPhoto(file);
+          const name = uniqueName(stemOf(file.name), ext);
+          const url = URL.createObjectURL(blob);
+          last = addBlock("photo", { src: name, _thumb: url, w, h });
+          newFiles.set(last.dataset.uid, { name, blob, size: blob.size, url });
+        } catch (error) {
+          alert(`${file.name}: ${error.message}`);
+        }
+      }
+      statusEl.className = "status";
+      renderBudget();
+      if (last) last.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    $("d-photos").addEventListener("change", (event) => {
+      const files = [...event.target.files];
+      event.target.value = "";
+      addPhotos(files);
+    });
+
+    $("d-file").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); return; }
+      if (/^image\//.test(file.type) && confirm("This is an image. Add it as a (resized) photo? Cancel keeps the original file as a download.")) {
+        addPhotos([file]);
+        return;
+      }
+      if (file.size > LIMITS.fileMax) { alert(`${file.name} is ${fmtMB(file.size)}; the limit is ${fmtMB(LIMITS.fileMax)}. Host it elsewhere and add a link.`); return; }
+      const ext = ((file.name.match(/\.([a-z0-9]{1,8})$/i) || [])[1] || "bin").toLowerCase();
+      const name = uniqueName(stemOf(file.name), ext);
+      const div = addBlock("file", { src: name, label: stemOf(file.name) }, { scroll: true });
+      newFiles.set(div.dataset.uid, { name, blob: file, size: file.size, url: "" });
+      renderBudget();
+    });
+
+    /** The editor's blocks, in order. */
+    function readBlocks() {
+      return [...$("d-blocks").children].map((div) => {
+        const kind = div.dataset.kind;
+        const get = (k) => {
+          const input = div.querySelector(`[data-k="${k}"]`);
+          if (!input) return undefined;
+          return input.type === "checkbox" ? input.checked : input.value.trim();
+        };
+        const b = { kind };
+        if (div.dataset.src) b.src = div.dataset.src;
+        if (div.dataset.w) { b.w = Number(div.dataset.w); b.h = Number(div.dataset.h); }
+        for (const k of ["url", "label", "caption", "credit", "title", "date", "text"]) {
+          const v = get(k);
+          if (v) b[k] = v;
+        }
+        if (kind === "embed") {
+          const src = get("src");
+          if (src) b.src = src;
+          const h = Number(get("height"));
+          if (h > 0) b.height = Math.round(h);
+        }
+        if (kind === "note" && get("private")) b.private = true;
+        return { div, b };
+      });
+    }
+
+    function sizeInfo() {
+      const blocks = readBlocks();
+      const referenced = new Set(blocks.map(({ b }) => (b.kind === "photo" || b.kind === "file" ? b.src : null)).filter(Boolean));
+      let keptBytes = 0;
+      const removed = [];
+      for (const [name, info] of docState.existing) {
+        if (name === DOCS_FILE) continue;
+        if (referenced.has(name)) keptBytes += info.size; else removed.push(name);
+      }
+      const liveUids = new Set(blocks.map(({ div }) => div.dataset.uid));
+      const fresh = [...newFiles.entries()].filter(([uid]) => liveUids.has(uid)).map(([, nf]) => nf);
+      const newBytes = fresh.reduce((sum, nf) => sum + nf.size, 0);
+      return { blocks, removed, fresh, newBytes, folderBytes: keptBytes + newBytes };
+    }
+
+    function renderBudget() {
+      if (!docState) return;
+      const { fresh, newBytes, folderBytes, removed } = sizeInfo();
+      for (const div of $("d-blocks").children) {
+        const span = div.querySelector("[data-size]");
+        if (!span) continue;
+        const nf = newFiles.get(div.dataset.uid);
+        const ex = docState.existing.get(div.dataset.src);
+        const size = nf ? nf.size : ex ? ex.size : 0;
+        span.textContent = size ? `(${fmtMB(size)}${nf ? ", new" : ""})` : "";
+        span.className = size > LIMITS.fileWarn ? "warn" : "hint";
+      }
+      const lines = [`<p>new files: ${fresh.length} (${fmtMB(newBytes)}) · removed: ${removed.length} · this event's folder after saving: ${fmtMB(folderBytes)}</p>`];
+      if (repoBytes != null) {
+        const after = repoBytes + newBytes;
+        lines.push(`<p>repository ≈ ${fmtMB(after)} of the ~1 GB GitHub recommends</p>`);
+        if (after > LIMITS.repoDanger) lines.push('<p class="danger">The repository is close to 1 GB. GitHub may start refusing pushes and the site can stop deploying. Before adding more, move old media out (e.g. to an external photo host) or slim the git history.</p>');
+        else if (after > LIMITS.repoWarn) lines.push(`<p class="warn">The repository is getting big (over ${fmtMB(LIMITS.repoWarn)}). Keep photos selective; host video and large files elsewhere.</p>`);
+      } else {
+        lines.push('<p class="hint">repository size unknown (GitHub didn\'t say)</p>');
+      }
+      const big = fresh.filter((nf) => nf.size > LIMITS.fileWarn);
+      if (big.length) lines.push(`<p class="warn">${big.length} file(s) over ${fmtMB(LIMITS.fileWarn)}: ${big.map((nf) => esc(nf.name)).join(", ")}.</p>`);
+      if (folderBytes > LIMITS.folderWarn) lines.push(`<p class="warn">This event's folder is over ${fmtMB(LIMITS.folderWarn)}. Pick fewer photos, or link an album instead.</p>`);
+      $("d-budget").innerHTML = lines.join("");
+    }
+
+    function dropNewFiles() {
+      for (const nf of newFiles.values()) if (nf.url) URL.revokeObjectURL(nf.url);
+      newFiles.clear();
+    }
+
+    async function openDocs(id) {
+      const item = staticItems.find((i) => i && i.id === id);
+      if (!item) return;
+      const token = getToken();
+      if (!token) {
+        $("gh-settings").open = true;
+        $("gh-token").focus();
+        setStatus("Add a GitHub token first (above): documentation is read from and saved to GitHub.", "err", true);
+        return;
+      }
+      dropNewFiles();
+      docState = null;
+      $("d-blocks").innerHTML = "";
+      $("d-budget").innerHTML = "";
+      $("docs-title").textContent = item.title || item.event || id;
+      $("docs-sub").textContent = `${item.date}${item.venue || item.city ? ` · ${[item.venue, item.city].filter(Boolean).join(", ")}` : ""} · events/${id}/`;
+      $("docs-body").classList.add("hidden");
+      $("docs-loading").classList.remove("hidden");
+      $("docs-loading").textContent = "loading…";
+      $("d-save").disabled = true;
+      dlgDocs.showModal();
+      dlgDocs.scrollTop = 0;
+
+      try {
+        const folder = `${EVENTS_DIR}/${id}`;
+        const [listing, repo, privSnap] = await Promise.all([
+          ghApi(token, "GET", `/contents/${encPath(folder)}?ref=${GH.branch}`).catch((e) => { if (e.status === 404) return []; throw e; }),
+          repoBytes == null ? ghApi(token, "GET", "").catch(() => null) : Promise.resolve(null),
+          dbApi.get(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${id}`)).catch((e) => { console.warn("private notes:", e); return null; })
+        ]);
+        if (repo && Number.isFinite(repo.size)) repoBytes = repo.size * 1024;
+        const existing = new Map((Array.isArray(listing) ? listing : [])
+          .filter((f) => f.type === "file")
+          .map((f) => [f.name, { size: f.size, url: f.download_url }]));
+        let docsText = "";
+        let docs = normalizeDocs(null);
+        if (existing.has(DOCS_FILE)) {
+          const file = await ghApi(token, "GET", `/contents/${encPath(`${folder}/${DOCS_FILE}`)}?ref=${GH.branch}`);
+          docsText = b64decode(file.content);
+          docs = normalizeDocs(JSON.parse(docsText));
+        }
+        const privRaw = privSnap ? privSnap.val() : null;
+        const privNotes = privRaw && privRaw.notes
+          ? (Array.isArray(privRaw.notes) ? privRaw.notes : Object.values(privRaw.notes)).filter(Boolean)
+          : [];
+        docState = { id, item, existing, docsText, hadPrivate: privNotes.length > 0 };
+
+        $("d-layout").value = docs.layout;
+        $("d-intro").value = docs.intro;
+        const all = [...docs.blocks];
+        [...privNotes].sort((a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0)).forEach((n) => {
+          all.splice(Math.min(all.length, Number(n.pos) || 0), 0, { kind: "note", text: n.text, date: n.date, title: n.title, private: true });
+        });
+        for (const b of all) {
+          const thumb = b.kind === "photo" && existing.get(b.src) ? existing.get(b.src).url : "";
+          addBlock(b.kind, { ...b, _thumb: thumb });
+        }
+        $("docs-loading").classList.add("hidden");
+        $("docs-body").classList.remove("hidden");
+        $("d-save").disabled = false;
+        renderBudget();
+      } catch (error) {
+        const hint = error.status === 401 ? " (token wrong or expired)" : "";
+        $("docs-loading").textContent = `Loading failed: ${error.message}${hint}`;
+      }
+    }
+
+    const confirmDiscard = () => !newFiles.size || confirm("Close without saving? New photos will be dropped.");
+    dlgDocs.addEventListener("click", (event) => {
+      if (event.target.closest("[data-close-docs]") && confirmDiscard()) dlgDocs.close();
+    });
+    dlgDocs.addEventListener("cancel", (event) => {
+      if (!confirmDiscard()) event.preventDefault();
+    });
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).split(",")[1] || "");
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+      });
+    }
+
+    /** One commit on GH.branch: files [{ path, content } | { path, blob } | { path, remove: true }],
+     *  plus releases.json passed through editReleases(text) → text. Rebuilt if main moved meanwhile. */
+    async function commitFiles(token, message, files, editReleases) {
+      for (const f of files) {
+        if (f.blob && !f.sha) {
+          setStatus(`uploading ${f.path.split("/").pop()}…`, "", true);
+          f.sha = (await ghApi(token, "POST", "/git/blobs", { content: await blobToBase64(f.blob), encoding: "base64" })).sha;
+        }
+      }
+      setStatus("committing…", "", true);
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const head = (await ghApi(token, "GET", `/git/ref/heads/${GH.branch}`)).object.sha;
+        const baseTree = (await ghApi(token, "GET", `/git/commits/${head}`)).tree.sha;
+        const tree = files.map((f) => (f.remove
+          ? { path: f.path, mode: "100644", type: "blob", sha: null }
+          : f.blob ? { path: f.path, mode: "100644", type: "blob", sha: f.sha }
+            : { path: f.path, mode: "100644", type: "blob", content: f.content }));
+        if (editReleases) {
+          const rel = await ghApi(token, "GET", `/contents/${encPath(GH.path)}?ref=${head}`);
+          const text = b64decode(rel.content);
+          const next = editReleases(text);
+          if (next !== text) tree.push({ path: GH.path, mode: "100644", type: "blob", content: next });
+        }
+        if (!tree.length) return null;
+        const newTree = await ghApi(token, "POST", "/git/trees", { base_tree: baseTree, tree });
+        const commit = await ghApi(token, "POST", "/git/commits", { message, tree: newTree.sha, parents: [head] });
+        try {
+          await ghApi(token, "PATCH", `/git/refs/heads/${GH.branch}`, { sha: commit.sha });
+          return commit.html_url || `https://github.com/${GH.owner}/${GH.repo}/commit/${commit.sha}`;
+        } catch (error) {
+          if (error.status === 422 && attempt < 2) continue; // main moved meanwhile: rebuild on the new head
+          throw error;
+        }
+      }
+      return null;
+    }
+
+    $("docs-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!docState) return;
+      const token = getToken();
+      const { id, item } = docState;
+      const { blocks, removed, fresh, newBytes } = sizeInfo();
+
+      for (const { b, div } of blocks) {
+        const bad = (b.kind === "video" || b.kind === "audio" || b.kind === "link") && !b.url ? "needs a URL"
+          : b.kind === "embed" && !b.src ? "needs the player URL"
+            : b.kind === "note" && !b.text ? "is empty" : "";
+        if (bad) {
+          div.scrollIntoView({ behavior: "smooth", block: "center" });
+          alert(`A ${b.kind} block ${bad}.`);
+          return;
+        }
+      }
+
+      const publicBlocks = [];
+      const privateNotes = [];
+      blocks.forEach(({ b }, pos) => {
+        if (b.private) privateNotes.push({ text: b.text, ...(b.date ? { date: b.date } : {}), ...(b.title ? { title: b.title } : {}), pos });
+        else publicBlocks.push(b);
+      });
+      const intro = $("d-intro").value.trim();
+      const empty = !publicBlocks.length && !intro;
+      const docsText = `${JSON.stringify({ layout: $("d-layout").value, ...(intro ? { intro } : {}), blocks: publicBlocks }, null, 2)}\n`;
+      const folder = `${EVENTS_DIR}/${id}`;
+
+      const files = [];
+      if (empty) {
+        for (const name of docState.existing.keys()) files.push({ path: `${folder}/${name}`, remove: true });
+      } else {
+        if (docsText !== docState.docsText) files.push({ path: `${folder}/${DOCS_FILE}`, content: docsText });
+        for (const nf of fresh) files.push({ path: `${folder}/${nf.name}`, blob: nf.blob });
+        for (const name of removed) files.push({ path: `${folder}/${name}`, remove: true });
+      }
+      const flagChange = (item.docs === true) === empty;
+      const privateChanged = privateNotes.length > 0 || docState.hadPrivate;
+      if (!files.length && !flagChange && !privateChanged) { setStatus("Nothing changed."); return; }
+
+      const removing = files.filter((f) => f.remove).map((f) => f.path.split("/").pop());
+      const summary = [
+        files.length || flagChange ? `Commit to GitHub (${GH.repo}):` : "",
+        fresh.length ? `• ${fresh.length} new file(s), ${fmtMB(newBytes)}` : "",
+        removing.length ? `• remove ${removing.length} file(s): ${removing.join(", ")}` : "",
+        files.some((f) => f.path.endsWith(`/${DOCS_FILE}`) && !f.remove) ? `• ${DOCS_FILE} (${publicBlocks.length} block(s))` : "",
+        flagChange ? `• releases.json: documentation ${empty ? "off" : "on"} for this entry` : "",
+        privateChanged ? `Database: ${privateNotes.length} private note(s)` : ""
+      ].filter(Boolean).join("\n");
+      if (!confirm(summary)) return;
+      if (repoBytes != null && repoBytes + newBytes > LIMITS.repoDanger
+        && !confirm(`The repository would be about ${fmtMB(repoBytes + newBytes)}, close to GitHub's 1 GB. Commit anyway?`)) return;
+
+      const btn = $("d-save");
+      btn.disabled = true;
+      try {
+        let commitUrl = null;
+        if (files.length || flagChange) {
+          const message = `events: ${empty ? "remove documentation of" : "documentation for"} ${item.date} ${item.title || item.event || id}\n\n`
+            + [fresh.length ? `${fresh.length} new file(s)` : "", removing.length ? `${removing.length} removed` : "", `${publicBlocks.length} block(s)`].filter(Boolean).join(", ");
+          commitUrl = await commitFiles(token, message, files, (text) => setDocsFlagInText(text, id, !empty));
+        }
+        if (privateChanged) {
+          await dbApi.set(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${id}`),
+            privateNotes.length ? { notes: privateNotes, updatedAt: dbApi.serverTimestamp() } : null);
+        }
+        if (empty) delete item.docs; else item.docs = true;
+        dropNewFiles();
+        dlgDocs.close();
+        renderLists();
+        setStatus(commitUrl ? "Saved. GitHub Pages deploys it in a minute or two." : "Saved (private notes only).",
+          "ok", true, commitUrl ? { href: commitUrl, text: "see commit" } : null);
+        if (!empty) {
+          const a = document.createElement("a");
+          a.href = `../event.html?e=${encodeURIComponent(id)}`;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = "open the page";
+          statusEl.append(" · ", a);
+        }
+      } catch (error) {
+        const hint = error.status === 401 ? " (token wrong or expired)"
+          : error.status === 403 || error.status === 404 ? " (token needs Contents: Read and write on nemecxpetr.github.io)"
+            : /PERMISSION_DENIED/i.test(error.message) ? " (publish the new database rules: private/)" : "";
+        setStatus(`Saving failed: ${error.message}${hint}`, "err", true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     // ------------------------------------------------------- repo data + lists
     try {

@@ -44,6 +44,10 @@
       ".read": "auth != null && auth.uid === 'XK85kNrN8lPOq8jN8UzgEuMkJVt1'",
       ".write": "auth != null && auth.uid === 'XK85kNrN8lPOq8jN8UzgEuMkJVt1'"
     },
+    "private": {
+      ".read": "auth != null && auth.uid === 'XK85kNrN8lPOq8jN8UzgEuMkJVt1'",
+      ".write": "auth != null && auth.uid === 'XK85kNrN8lPOq8jN8UzgEuMkJVt1'"
+    },
     "releases": {
       ".read": true,
       ".write": "auth != null && auth.uid === 'XK85kNrN8lPOq8jN8UzgEuMkJVt1'",

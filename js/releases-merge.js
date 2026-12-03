@@ -7,8 +7,10 @@
  * once the file with the entry is deployed (see releases-source.js).
  */
 
+import { makeReleaseId } from "./release-docs.js";
+
 const KEY_ORDER = [
-  "date", "dateEnd", "dateLabel", "title", "titleEn", "titleCs", "titleAlt", "titleSecondary",
+  "id", "docs", "date", "dateEnd", "dateLabel", "title", "titleEn", "titleCs", "titleAlt", "titleSecondary",
   "event", "type", "format", "abstract", "artistRoles", "venue", "city", "country", "place",
   "placeUrl", "collaborators", "context", "notes", "links", "embed", "cv", "cvAuthorRole"
 ];
@@ -98,6 +100,7 @@ export function firebaseIdsInText(text) {
 export function mergeIntoReleasesText(text, entries) {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const present = firebaseIdsInText(text);
+  const takenIds = new Set(JSON.parse(text.replace(/^﻿/, "")).map((i) => i && i.id).filter(Boolean));
   const todo = entries
     .filter(({ id }) => !present.has(id))
     .sort((a, b) => String(b.item.date).localeCompare(String(a.item.date)));
@@ -112,7 +115,11 @@ export function mergeIntoReleasesText(text, entries) {
     // before the first entry that is older; entries on the same day stay above the new one
     let target = parsed.findIndex((p) => p && typeof p.date === "string" && p.date < date);
     const indent = elements.length ? lineIndentAt(text, elements[target >= 0 ? target : elements.length - 1].start) : "  ";
-    const body = formatValue(toFileEntry(id, item), indent).split("\n").join(eol);
+    const entry = toFileEntry(id, item);
+    if (!entry.id || takenIds.has(entry.id)) entry.id = makeReleaseId(entry, takenIds);
+    takenIds.add(entry.id);
+    const ordered = toFileEntry(id, entry);
+    const body = formatValue(ordered, indent).split("\n").join(eol);
 
     if (!elements.length) {
       const arrayStart = text.indexOf("[");
@@ -129,4 +136,40 @@ export function mergeIntoReleasesText(text, entries) {
 
   JSON.parse(text.replace(/^﻿/, "")); // never commit a broken file
   return { text, added };
+}
+
+/**
+ * Switch `"docs": true` on or off for the entry with `"id": id`, editing only that entry's text.
+ * Throws if the entry isn't in the file (e.g. still only in the database: merge it first).
+ */
+export function setDocsFlagInText(text, id, on) {
+  const { elements } = scanTopLevel(text);
+  const el = elements.find((e) => {
+    try { return JSON.parse(text.slice(e.start, e.end)).id === id; } catch { return false; }
+  });
+  if (!el) throw new Error(`releases.json has no entry with id "${id}" (merge it first)`);
+  const original = text.slice(el.start, el.end);
+  const parsed = JSON.parse(original);
+  if (Boolean(parsed.docs === true) === Boolean(on)) return text;
+  let body = original;
+  if ("docs" in parsed) {
+    // drop the existing key (with its comma), then add it back if switching on
+    body = body.replace(/(\r?\n[ \t]*|[ \t]+)?"docs"\s*:\s*[^,\r\n}]+,[ \t]*/, "");
+    if (body === original) body = body.replace(/,\s*"docs"\s*:\s*[^,\r\n}]+/, "");
+  }
+  if (on) {
+    const idMatch = body.match(/"id"\s*:\s*"[^"]*"\s*,/);
+    if (!idMatch) throw new Error(`entry "${id}": can't find its "id" key`);
+    const at = idMatch.index + idMatch[0].length;
+    const lineStart = body.lastIndexOf("\n", idMatch.index - 1) + 1;
+    const before = body.slice(lineStart, idMatch.index);
+    const eol = text.includes("\r\n") ? "\r\n" : "\n";
+    const sep = /^\s*$/.test(before) ? `${eol}${before}` : " ";
+    body = `${body.slice(0, at)}${sep}"docs": true,${body.slice(at)}`;
+  }
+  const check = JSON.parse(body);
+  if (check.id !== id || Boolean(check.docs === true) !== Boolean(on)) throw new Error(`entry "${id}": docs flag edit failed`);
+  const out = text.slice(0, el.start) + body + text.slice(el.end);
+  JSON.parse(out.replace(/^\uFEFF/, ""));
+  return out;
 }

@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+/**
+ * Check that assets/releases.json and the event documentation folders agree.
+ *
+ *   node tools/check-docs.mjs
+ *
+ * Errors (exit code 1): missing / duplicate / malformed ids, a "docs": true entry without
+ * events/<id>/docs.json, a folder without its entry, broken docs.json, a block pointing at a
+ * file that isn't there, a "private" block in the repo, video/audio files in events/.
+ * Warnings: files nothing uses, big files, big folders.
+ * Also runs on GitHub (.github/workflows/check-docs.yml) for commits made from the admin page.
+ */
+
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const EVENTS = join(ROOT, "events");
+const KINDS = new Set(["photo", "video", "audio", "embed", "link", "note", "file"]);
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const MB = 1024 * 1024;
+const FILE_WARN = 1 * MB;
+const FOLDER_WARN = 20 * MB;
+const EVENTS_WARN = 300 * MB;
+
+const errors = [];
+const warnings = [];
+const err = (m) => errors.push(m);
+const warn = (m) => warnings.push(m);
+const mb = (b) => `${(b / MB).toFixed(1)} MB`;
+
+let releases = [];
+try {
+  releases = JSON.parse(readFileSync(join(ROOT, "assets/releases.json"), "utf8").replace(/^﻿/, ""));
+  if (!Array.isArray(releases)) throw new Error("not an array");
+} catch (e) {
+  console.error(`assets/releases.json: ${e.message}`);
+  process.exit(1);
+}
+
+const byId = new Map();
+releases.forEach((item, i) => {
+  const where = `releases.json #${i} (${item && item.date} ${item && (item.title || item.event)})`;
+  if (!item || typeof item !== "object") return err(`${where}: not an object`);
+  if (!item.id) return err(`${where}: no "id"`);
+  if (!ID_RE.test(item.id)) return err(`${where}: id "${item.id}" should be lowercase letters, digits and dashes`);
+  if (byId.has(item.id)) return err(`${where}: duplicate id "${item.id}"`);
+  byId.set(item.id, item);
+  if ("docs" in item && typeof item.docs !== "boolean") err(`${where}: "docs" should be true or absent`);
+});
+
+const folders = existsSync(EVENTS) ? readdirSync(EVENTS).filter((n) => statSync(join(EVENTS, n)).isDirectory()) : [];
+for (const [id, item] of byId) {
+  if (item.docs === true && !folders.includes(id)) err(`${id}: "docs": true but events/${id}/ doesn't exist`);
+}
+
+let total = 0;
+for (const id of folders) {
+  const dir = join(EVENTS, id);
+  const item = byId.get(id);
+  if (!item) err(`events/${id}/: no entry in releases.json has this id`);
+  else if (item.docs !== true) err(`events/${id}/: the entry has no "docs": true, so the site doesn't link it`);
+
+  const files = readdirSync(dir).filter((n) => statSync(join(dir, n)).isFile());
+  let folderBytes = 0;
+  for (const name of files) {
+    const size = statSync(join(dir, name)).size;
+    folderBytes += size;
+    if (/\.(mp4|mov|m4v|webm|avi|mkv|mp3|wav|aif|aiff|flac|m4a|ogg)$/i.test(name)) err(`events/${id}/${name}: video/audio files don't belong in the repo; link them`);
+    else if (size > FILE_WARN && name !== "docs.json") warn(`events/${id}/${name}: ${mb(size)}`);
+  }
+  total += folderBytes;
+  if (folderBytes > FOLDER_WARN) warn(`events/${id}/: ${mb(folderBytes)} in total`);
+
+  if (!files.includes("docs.json")) {
+    err(`events/${id}/: no docs.json`);
+    continue;
+  }
+  let docs;
+  try {
+    docs = JSON.parse(readFileSync(join(dir, "docs.json"), "utf8").replace(/^﻿/, ""));
+  } catch (e) {
+    err(`events/${id}/docs.json: ${e.message}`);
+    continue;
+  }
+  const blocks = Array.isArray(docs) ? docs : docs && Array.isArray(docs.blocks) ? docs.blocks : null;
+  if (!blocks) {
+    err(`events/${id}/docs.json: no "blocks" list`);
+    continue;
+  }
+  if (!blocks.length && !(docs && docs.intro)) warn(`events/${id}/docs.json: empty`);
+  const used = new Set(["docs.json"]);
+  blocks.forEach((b, i) => {
+    const where = `events/${id}/docs.json block ${i + 1}`;
+    if (!b || !KINDS.has(b.kind)) return err(`${where}: unknown kind "${b && b.kind}"`);
+    if (b.private) err(`${where}: "private" content must not be in the repo (it is public)`);
+    if (b.kind === "photo" || b.kind === "file") {
+      const src = String(b.src || "");
+      if (!src) return err(`${where}: no "src"`);
+      if (/^(https?:)?\/\//.test(src)) return;
+      if (src.includes("/") || src.includes("\\")) return err(`${where}: "src" should be a file name in the folder`);
+      if (!files.includes(src)) err(`${where}: ${src} doesn't exist`);
+      used.add(src);
+    }
+    if ((b.kind === "video" || b.kind === "audio" || b.kind === "link") && !b.url) err(`${where}: no "url"`);
+    if (b.kind === "embed" && !b.src) err(`${where}: no "src"`);
+    if (b.kind === "note" && !b.text) warn(`${where}: empty note`);
+  });
+  for (const name of files) if (!used.has(name)) warn(`events/${id}/${name}: not used by docs.json`);
+}
+
+const documented = [...byId.values()].filter((i) => i.docs === true).length;
+if (total > EVENTS_WARN) warn(`events/ holds ${mb(total)}; GitHub repositories should stay under 1 GB`);
+for (const w of warnings) console.log(`warning: ${w}`);
+for (const e of errors) console.log(`ERROR: ${e}`);
+console.log(`${byId.size} entries, ${documented} documented, events/ ${mb(total)}. ${errors.length} error(s), ${warnings.length} warning(s).`);
+process.exit(errors.length ? 1 : 0);

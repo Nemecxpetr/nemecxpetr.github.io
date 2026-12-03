@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Documentation of a concert, performance or installation by Petr Němec." />
+  <title>Petr Němec — Documentation</title>
+
+  <link rel="icon" type="image/png" href="favicon_1.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="photo-wall.css" />
+</head>
+
+<!-- One page for every documented event: event.html?e=<id from assets/releases.json>.
+     Content: events/<id>/docs.json (see js/release-docs.js); edit it on admin/releases.html. -->
+<body data-event-page="true">
+  <div class="mask-layer" aria-hidden="true">
+    <img id="maskImg" class="mask-img" src="assets/background.jpg" alt="" decoding="async" />
+  </div>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <main class="wrap wrap-top">
+    <header class="hero hero-compact">
+      <div class="work-actions section-actions back-actions">
+        <a class="back-link" href="dates.html">Back to dates</a>
+      </div>
+      <div id="event-header" class="event-header">
+        <h1>Documentation</h1>
+      </div>
+    </header>
+
+    <section class="section event-section">
+      <p id="event-status" class="event-status" hidden></p>
+      <div id="event-blocks" class="event-blocks"></div>
+    </section>
+
+    <footer class="footer">
+      <p>© <span id="year"></span> Petr Němec</p>
+    </footer>
+  </main>
+
+  <script type="module" src="main.js"></script>
+  <script type="module" src="js/event-page.js"></script>
+</body>
+</html>
