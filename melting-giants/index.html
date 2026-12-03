@@ -35,6 +35,14 @@
   .card .tag { color: #5a5; font-size: 12px; letter-spacing: .05em; }
   .card .title { display: block; color: #cfc; font-size: 16px; margin: 2px 0 4px; }
   .card .blurb { display: block; color: #8c8; font-size: 12.5px; line-height: 1.5; }
+  .article { cursor: default; margin-top: 24px; border-style: dashed; }
+  .article:not(.linked):hover { transform: none; }
+  .article.linked { cursor: pointer; text-decoration: none; }
+  .article .quote {
+    display: block; margin: 8px 0 6px; padding-left: 12px; border-left: 2px solid #353;
+    color: #cfc; font-size: 13px; line-height: 1.55; white-space: pre-line;
+  }
+  .article .cite { display: block; color: #6a6; font-size: 12px; }
   .bonus { margin-top: 24px; border-color: #553; }
   .bonus .title { color: #ec9; }
   .bonus .tag { color: #a85; }
@@ -73,10 +81,21 @@ const lessons = [
 ];
 const bonus = { n: 'ex4', title: 'Exercise 4', file: 'experiments/exercise4.html',
   blurb: 'A separate, more advanced sketch — vector "gene" automaton with history scrubbing and direction-as-hue trails.' };
-// Live performance page. `preview` is what plays behind the card on hover
+// Live performance pages. `preview` is what plays behind the card on hover
 // (the live page itself opens on its role chooser, which would be a black screen).
-const live = { n: '07', title: 'Live — cosi / čímsi', file: 'experiments/live.html', preview: 'experiments/03_phase.html',
+const live = { tag: 'live', title: 'Live — cosi / čímsi', file: 'experiments/live.html', preview: 'experiments/03_phase.html',
   blurb: 'Choose a role. During the performance the water on your screen is played live.' };
+const admin = { tag: 'admin', title: 'Admin', file: 'experiments/live_admin.html', preview: 'experiments/04_interacting_grids.html',
+  blurb: 'Plays the water on every phone during the performance. Sign-in only.' };
+// The article box: a quote from the score. It is not a link yet; when the
+// article is online, add  file: '../articles/melting-giants/article.html',
+// (and update `cite`) and the box becomes a link.
+const article = { tag: 'article', title: 'Melting Giants — article', preview: 'experiments/06_poem.html',
+  quote: `but now
+ as you are fast and everywhere
+ you see the GIANT you have been
+the GIANT you lost`,
+  cite: 'from the score: COSI, part C · article coming soon' };
 
 // While LIVE_ONLY is true the index lists only the live page. The older
 // experiments are still online at their URLs, just not linked. Set it to
@@ -88,14 +107,15 @@ const list = document.getElementById('list');
 const frames = new Map();
 
 function frameFor(entry) {
-  let f = frames.get(entry.file);
+  const key = entry.preview || entry.file;
+  let f = frames.get(key);
   if (!f) {
     f = document.createElement('iframe');
     f.loading = 'lazy';
     f.tabIndex = -1;
     f.setAttribute('aria-hidden', 'true');
     stage.appendChild(f);
-    frames.set(entry.file, f);
+    frames.set(key, f);
   }
   return f;
 }
@@ -113,8 +133,9 @@ function hideAll() {
 function makeCard(entry, extraClass) {
   const b = document.createElement('button');
   b.className = 'card' + (extraClass ? ' ' + extraClass : '');
+  const tag = entry.tag || `${extraClass === 'bonus' ? 'bonus' : 'lesson'} ${entry.n}`;
   b.innerHTML =
-    `<span class="tag">${extraClass === 'bonus' ? 'bonus' : 'lesson'} ${entry.n}</span>` +
+    `<span class="tag">${tag}</span>` +
     `<span class="title">${entry.title}</span>` +
     `<span class="blurb">${entry.blurb}</span>`;
   b.addEventListener('pointerenter', () => show(entry));
@@ -125,11 +146,34 @@ function makeCard(entry, extraClass) {
   return b;
 }
 
+// The article box: the quote, previewing behind on hover. It becomes a link
+// once the entry has a `file`; without one it is a plain box.
+function makeArticleBox(entry) {
+  const box = document.createElement(entry.file ? 'a' : 'div');
+  box.className = 'card article' + (entry.file ? ' linked' : '');
+  if (entry.file) box.href = entry.file;
+  box.innerHTML =
+    `<span class="tag">${entry.tag}</span>` +
+    `<span class="title">${entry.title}</span>` +
+    `<blockquote class="quote"></blockquote>` +
+    `<span class="cite">${entry.cite}</span>`;
+  box.querySelector('.quote').textContent = entry.quote;
+  box.addEventListener('pointerenter', () => show(entry));
+  box.addEventListener('pointerleave', hideAll);
+  box.addEventListener('focus', () => show(entry));
+  box.addEventListener('blur', hideAll);
+  return box;
+}
+
 if (LIVE_ONLY) {
   list.appendChild(makeCard(live));
+  list.appendChild(makeCard(admin));
+  list.appendChild(makeArticleBox(article));
 } else {
   for (const entry of lessons) list.appendChild(makeCard(entry));
   list.appendChild(makeCard(live));
+  list.appendChild(makeCard(admin));
+  list.appendChild(makeArticleBox(article));
   list.appendChild(makeCard(bonus, 'bonus'));
 }
 </script>

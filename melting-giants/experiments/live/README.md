@@ -2,7 +2,7 @@
 
 - `../live.html`: the **player** page. The audience opens it and picks **cosi** or **čímsi**.
   `live.html#cosi` / `#cimsi` skip the chooser (useful for QR codes).
-- `../live_admin.html`: the **admin** page. Don't link it anywhere.
+- `../live_admin.html`: the **admin** page, linked from the Melting Giants index (`../../index.html`). Only the admin uid in `database.rules.json` can write, so the link is safe.
 - `sim.js`: the phase CA from 03_phase plus the touch layer and touch map, shared by both pages.
 - `net.js`: the connection between admin and players (local or Firebase).
 - `config.js`: Firebase config. `null` means local mode.
