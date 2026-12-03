@@ -272,8 +272,8 @@
           <div>
             <label for="d-layout">layout</label>
             <select id="d-layout">
-              <option value="flow">flow: blocks in order</option>
-              <option value="gallery">gallery: all photos first</option>
+              <option value="flow">mixed: all tiles shuffled</option>
+              <option value="gallery">gallery: photos first, then the rest</option>
             </select>
           </div>
           <div></div>
@@ -1163,7 +1163,7 @@
     // Every step shows a message, so a picker that does nothing is visible as such.
     const PICK_FLAG = "releasesAdmin.picking";
     // shown under the add buttons: tells whether the phone has this version or a cached older one
-    $("admin-version").textContent = "(page version 2026-12-03 c)";
+    $("admin-version").textContent = "(page version 2026-12-03 d)";
     const errText = (error) => (error && error.message ? error.message : String(error));
     let stopPicker = () => {};
     function pickFiles({ accept = "", multiple = false }, onFiles) {
@@ -1209,7 +1209,7 @@
       const onEvent = () => { if (input.files && input.files.length) take(); else nothingYet(); };
       input.addEventListener("change", onEvent);
       input.addEventListener("input", onEvent);
-      input.addEventListener("cancel", onEvent);
+      input.addEventListener("cancel", (event) => { event.stopPropagation(); onEvent(); });
       const onReturn = () => { if (document.visibilityState === "visible") setTimeout(take, 600); };
       document.addEventListener("visibilitychange", onReturn);
       window.addEventListener("focus", onReturn);
@@ -1403,6 +1403,8 @@
       if (event.target.closest("[data-close-docs]") && confirmDiscard()) dlgDocs.close();
     });
     dlgDocs.addEventListener("cancel", (event) => {
+      // a file picker closing also sends "cancel", and it bubbles up to here: not a close request
+      if (event.target !== dlgDocs) return;
       if (!confirmDiscard()) event.preventDefault();
     });
 
