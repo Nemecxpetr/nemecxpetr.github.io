@@ -4,6 +4,9 @@
 *.cmd
 *.sh
 
+# Local notes and plans (not published)
+notes/
+
 # Local temporary directories
 .tmp/
 tmp/

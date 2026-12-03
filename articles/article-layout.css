@@ -24,10 +24,15 @@
   --article-max-width: 880px;
   --article-pane-size: 58vw;
   --desktop-header-min: 74px;
+  /* data figures: cold / warm sides of Melting Giants (validated pair) */
+  --cosi: #2a78d6;
+  --cimsi: #eb6834;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --cosi: #3987e5;
+    --cimsi: #d95926;
     --bg: #0b0b0b;
     --fg: #faf5ef;
     --muted: rgba(250, 245, 239, 0.74);
@@ -454,6 +459,50 @@ body {
   text-align: left;
   color: var(--fg);
 }
+
+/* draft text still to be written: shown, but clearly unfinished */
+.article-section .placeholder {
+  padding: 0.35rem 0.6rem;
+  border: 1px dashed var(--hairline);
+  color: var(--muted);
+}
+
+/* data figures (inline SVG built by a script, coloured from tokens) */
+.article-section .data-figure {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+.data-figure figcaption {
+  color: var(--muted);
+  font: 400 0.82rem/1.5 var(--font-main);
+}
+.data-figure figcaption b { color: var(--fg); font-weight: 600; }
+.data-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.data-chart.heat { max-width: 420px; }
+.data-chart text { font-family: var(--font-main); fill: var(--muted); font-size: 10px; }
+.data-chart .panel-title { fill: var(--fg); font-size: 11px; }
+.data-chart .end { fill: var(--fg); font-size: 10px; }
+.data-chart .grid { stroke: var(--hairline); stroke-width: 1; }
+.data-chart .axis { stroke: var(--muted); stroke-opacity: 0.6; stroke-width: 1; }
+.data-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.data-chart .line.cosi { stroke: var(--cosi); }
+.data-chart .line.cimsi { stroke: var(--cimsi); }
+.data-chart .line.ink { stroke: var(--fg); }
+.data-chart .hit { fill: transparent; }
+.data-chart .hit:hover { fill: var(--hairline); }
+.data-chart .phone { fill: none; stroke: var(--hairline); stroke-width: 1; }
+.data-chart .cell.cosi { fill: var(--cosi); }
+.data-chart .cell.cimsi { fill: var(--cimsi); }
+.data-legend { display: flex; gap: 1.2rem; color: var(--fg); font: 400 0.8rem/1.4 var(--font-main); }
+.data-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.data-legend .key { width: 14px; height: 3px; border-radius: 2px; }
+.data-legend .key.cosi { background: var(--cosi); }
+.data-legend .key.cimsi { background: var(--cimsi); }
+.data-table { width: 100%; border-collapse: collapse; font: 400 0.82rem/1.5 var(--font-main); color: var(--fg); }
+.data-table th, .data-table td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; }
+.data-table thead th { color: var(--muted); font-weight: 400; }
+.data-table td { font-variant-numeric: tabular-nums; }
 
 .article-section a {
   color: inherit;
