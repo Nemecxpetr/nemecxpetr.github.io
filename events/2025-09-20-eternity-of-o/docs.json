@@ -15,13 +15,37 @@
     },
     {
       "kind": "photo",
-      "src": "berlin-dance.webp",
-      "w": 1140,
-      "h": 1155
+      "src": "bhrox-11.webp",
+      "w": 1600,
+      "h": 1067
     },
     {
       "kind": "photo",
-      "src": "bhrox-16.webp",
+      "src": "bhrox-13.webp",
+      "w": 1600,
+      "h": 1067
+    },
+    {
+      "kind": "photo",
+      "src": "bhrox-14.webp",
+      "w": 1600,
+      "h": 1067
+    },
+    {
+      "kind": "photo",
+      "src": "bhrox-18.webp",
+      "w": 1600,
+      "h": 1067
+    },
+    {
+      "kind": "photo",
+      "src": "bhrox-21.webp",
+      "w": 1600,
+      "h": 1067
+    },
+    {
+      "kind": "photo",
+      "src": "bhrox-24.webp",
       "w": 1600,
       "h": 1067
     }
