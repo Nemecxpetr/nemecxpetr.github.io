@@ -127,6 +127,7 @@
     .block-kind { flex: 1; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
     .block-head button { min-width: 40px; }
     .block .thumb { display: block; max-width: 100%; max-height: 220px; margin-top: 8px; }
+    .block .sound-preview { display: block; width: 100%; margin-top: 8px; }
     .addbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
     /* file inputs made per tap (see pickFiles); inside the dialog, so not inert, but out of sight */
     #d-pickers { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; left: 0; bottom: 0; }
@@ -288,6 +289,7 @@
           <button type="button" class="small" id="d-photos-any-btn">+ photos from files</button>
           <button type="button" class="small" data-add="note">+ note</button>
           <button type="button" class="small" data-add="video">+ video link</button>
+          <button type="button" class="small" id="d-sound-btn">+ sound file</button>
           <button type="button" class="small" data-add="audio">+ audio link</button>
           <button type="button" class="small" data-add="link">+ link</button>
           <button type="button" class="small" data-add="embed">+ embed</button>
@@ -298,7 +300,7 @@
           <span id="d-picker-text"></span>
           <button type="button" class="small" id="d-picker-reset">back to the gallery picker</button>
         </div>
-        <div class="hint">Photos are resized here (longest side 1600 px) and their location data is removed. Videos and recordings: upload to YouTube / Vimeo / SoundCloud / Google Drive and add the link. <span id="admin-version"></span></div>
+        <div class="hint">Photos are resized here (longest side 1600 px) and their location data is removed. Short sounds (a few MB at most, mp3 best): “+ sound file”, the tile on the page is the player. Videos and long recordings: upload to YouTube / Vimeo / SoundCloud / Google Drive and add the link. <span id="admin-version"></span></div>
 
         <div id="d-budget" class="budget"></div>
       </div>
@@ -328,7 +330,7 @@
     } from "../js/releases-merge.js";
     import {
       ADMIN_BROWSER_FLAG, DOCS_FILE, EVENTS_DIR, PRIVATE_DOCS_PATH,
-      isValidReleaseId, makeReleaseId, normalizeDocs, playerFromUrl, slugify
+      SOUND_FILE_RE, isValidReleaseId, makeReleaseId, normalizeDocs, playerFromUrl, slugify
     } from "../js/release-docs.js";
 
     const GH = { owner: "Nemecxpetr", repo: "nemecxpetr.github.io", branch: "main", path: "assets/releases.json" };
@@ -981,7 +983,7 @@
     }
     const encPath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
-    const KIND_LABEL = { photo: "photo", video: "video link", audio: "audio link", embed: "embed (player URL)", link: "link", note: "note", file: "file" };
+    const KIND_LABEL = { photo: "photo", video: "video link", audio: "audio link", sound: "sound file", embed: "embed (player URL)", link: "link", note: "note", file: "file" };
 
     function blockHtml(kind, b) {
       const f = (k, label, type = "text", extra = "") =>
@@ -1002,8 +1004,10 @@
           <label class="check"><input type="checkbox" data-k="private" ${b.private ? "checked" : ""} /> private (only you see it; kept in the database, not on GitHub)</label>`;
       } else if (kind === "file") {
         body = `${f("label", "label")}${f("caption", "note")}`;
+      } else if (kind === "sound") {
+        body = `${b._audio ? `<audio class="sound-preview" controls preload="none" src="${esc(b._audio)}"></audio>` : ""}${f("label", "name on the tile (empty = file name)")}${f("caption", "note")}`;
       }
-      const size = kind === "photo" || kind === "file" ? ' <span class="hint" data-size></span>' : "";
+      const size = kind === "photo" || kind === "file" || kind === "sound" ? ' <span class="hint" data-size></span>' : "";
       return `<div class="block-head">
           <span class="block-kind">${esc(KIND_LABEL[kind] || kind)}${b.src && kind !== "embed" ? ` · ${esc(b.src)}` : ""}${size}</span>
           <button type="button" class="small" data-move="-1" aria-label="move up">↑</button>
@@ -1017,7 +1021,7 @@
       div.className = `block${b.private ? " is-private" : ""}`;
       div.dataset.kind = kind;
       div.dataset.uid = `b${uidSeq += 1}`;
-      if (b.src && (kind === "photo" || kind === "file")) div.dataset.src = b.src;
+      if (b.src && (kind === "photo" || kind === "file" || kind === "sound")) div.dataset.src = b.src;
       if (kind === "photo" && b.w > 0 && b.h > 0) { div.dataset.w = String(b.w); div.dataset.h = String(b.h); }
       div.innerHTML = blockHtml(kind, b);
       $("d-blocks").append(div);
@@ -1115,11 +1119,15 @@
       return { blob, ext, w: canvas.width, h: canvas.height };
     }
 
-    function isMediaFile(file) {
-      return /^(video|audio)\//.test(file.type) || /\.(mp4|mov|m4v|webm|avi|mkv|mp3|wav|aif|aiff|flac|m4a|ogg)$/i.test(file.name);
+    function isAudioFile(file) {
+      return /^audio\//.test(file.type) || /\.(mp3|wav|aif|aiff|flac|m4a|aac|ogg|oga|opus)$/i.test(file.name);
+    }
+    function isVideoFile(file) {
+      return !isAudioFile(file) && (/^video\//.test(file.type) || /\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(file.name));
     }
     const stemOf = (name) => name.replace(/\.[^.]+$/, "");
-    const MEDIA_HINT = "video/audio files don't go into the repo. Upload it (YouTube, Vimeo, SoundCloud, Google Drive) and add it as a link.";
+    const MEDIA_HINT = "video files don't go into the repo. Upload it (YouTube, Vimeo, Google Drive) and add it as a link.";
+    const SOUND_HINT = "a sound: use “+ sound file” for short ones (it's added that way now); long recordings go to SoundCloud and in as an audio link.";
 
     async function addPhotos(files) {
       if (!files.length) {
@@ -1131,7 +1139,8 @@
       // copy them into memory first: a phone may not let us read a picked file for long
       const copies = [];
       for (const [n, file] of files.entries()) {
-        if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); continue; }
+        if (isVideoFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); continue; }
+        if (isAudioFile(file)) { alert(`${file.name}: ${SOUND_HINT}`); await addSound(file); continue; }
         if (file.type && !/^image\//.test(file.type)) { alert(`${file.name}: not a photo (${file.type}). Use “+ file” for documents.`); continue; }
         setStatus(`reading photo ${n + 1} of ${files.length}…`, "", true);
         try {
@@ -1167,7 +1176,7 @@
     // Every step shows a message, so a picker that does nothing is visible as such.
     const PICK_FLAG = "releasesAdmin.picking";
     // shown under the add buttons: tells whether the phone has this version or a cached older one
-    $("admin-version").textContent = "(page version 2026-12-03 f)";
+    $("admin-version").textContent = "(page version 2026-12-04 a)";
     const errText = (error) => (error && error.message ? error.message : String(error));
     let stopPicker = () => {};
     function pickFiles({ accept = "", multiple = false, onEmpty = null }, onFiles) {
@@ -1285,11 +1294,76 @@
     // no type filter: the phone's own file browser, for photos the gallery picker won't hand over
     $("d-photos-any-btn").addEventListener("click", () => pickFiles({ multiple: true }, addPhotos));
     $("d-file-btn").addEventListener("click", () => pickFiles({}, (files) => addOneFile(files[0])));
+    // no type filter here either: Opera's typed pickers can come back empty (see PICKER_FALLBACK)
+    $("d-sound-btn").addEventListener("click", () => pickFiles({ multiple: true }, async (files) => {
+      for (const file of files) await addSound(file);
+    }));
+
+    // Short sound files go into the event's folder as they are (no re-encoding in the browser),
+    // and the page shows each as a tile that is its own player.
+    const SOUND_MAX = 10 * MB;       // refuse bigger: that's a recording for SoundCloud
+    const SOUND_WARN = 3 * MB;       // over this the size shows as a warning
+    const SOUND_LONG_S = 5 * 60;     // ask before adding anything longer
+    /** Duration in seconds, or null if this browser can't play the file (then the page can't either). */
+    function soundDuration(url) {
+      return new Promise((resolve) => {
+        const audio = new Audio();
+        const done = (value) => { clearTimeout(timer); audio.removeAttribute("src"); resolve(value); };
+        const timer = setTimeout(() => done(NaN), 15000);
+        audio.preload = "metadata";
+        audio.onloadedmetadata = () => done(audio.duration);
+        audio.onerror = () => done(null);
+        audio.src = url;
+      });
+    }
+    async function addSound(file) {
+      if (!file) return;
+      if (!isAudioFile(file)) { alert(`${file.name}: not a sound file${file.type ? ` (${file.type})` : ""}.`); return; }
+      if (!SOUND_FILE_RE.test(file.name)) {
+        alert(`${file.name}: browsers don't play this format. Export it as mp3 (or m4a / ogg) and add that.`);
+        return;
+      }
+      if (file.size > SOUND_MAX) {
+        alert(`${file.name} is ${fmtMB(file.size)}; sound files can be up to ${fmtMB(SOUND_MAX)}. Export a shorter or mp3 version, or put it on SoundCloud and add an audio link.`);
+        return;
+      }
+      if (/\.(wav|flac)$/i.test(file.name) && file.size > LIMITS.fileWarn
+        && !confirm(`${file.name} is uncompressed (${fmtMB(file.size)}). An mp3 would be several times smaller and load faster. Add it anyway?`)) return;
+      setStatus(`reading ${file.name}…`, "", true);
+      // copy it into memory now: a phone may not let us read the picked file later, at save time
+      let blob;
+      try {
+        blob = new Blob([await withTimeout(file.arrayBuffer(), 60000, "reading the file")], { type: file.type || "audio/mpeg" });
+      } catch (error) {
+        setStatus(`${file.name}: ${errText(error)}`, "err", true);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const duration = await soundDuration(url);
+      if (duration === null) {
+        URL.revokeObjectURL(url);
+        setStatus(`${file.name}: this browser can't play it, so the page couldn't either. Export it as mp3 and try again.`, "err", true);
+        return;
+      }
+      if (duration > SOUND_LONG_S && !confirm(`${file.name} is ${Math.round(duration / 60)} minutes long. Sound files are meant for short sounds; long recordings are better on SoundCloud (audio link). Add it anyway?`)) {
+        URL.revokeObjectURL(url);
+        clearStatus();
+        return;
+      }
+      const ext = (file.name.match(/\.([a-z0-9]{1,8})$/i) || [])[1].toLowerCase();
+      const name = uniqueName(stemOf(file.name), ext);
+      const div = addBlock("sound", { src: name, label: stemOf(file.name), _audio: url }, { scroll: true });
+      newFiles.set(div.dataset.uid, { name, blob, size: blob.size, url });
+      renderBudget();
+      const length = Number.isFinite(duration) ? ` (${Math.floor(duration / 60)}:${String(Math.round(duration % 60)).padStart(2, "0")})` : "";
+      setStatus(`${file.name}${length} added. It goes to GitHub when you tap save.`, "ok", true);
+    }
 
     async function addOneFile(file) {
       {
         if (!file) return;
-        if (isMediaFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); return; }
+        if (isVideoFile(file)) { alert(`${file.name}: ${MEDIA_HINT}`); return; }
+        if (isAudioFile(file)) { await addSound(file); return; }
         if (/^image\//.test(file.type) && confirm("This is an image. Add it as a (resized) photo? Cancel keeps the original file as a download.")) {
           await addPhotos([file]);
           return;
@@ -1335,7 +1409,7 @@
 
     function sizeInfo() {
       const blocks = readBlocks();
-      const referenced = new Set(blocks.map(({ b }) => (b.kind === "photo" || b.kind === "file" ? b.src : null)).filter(Boolean));
+      const referenced = new Set(blocks.map(({ b }) => (b.kind === "photo" || b.kind === "file" || b.kind === "sound" ? b.src : null)).filter(Boolean));
       let keptBytes = 0;
       const removed = [];
       for (const [name, info] of docState.existing) {
@@ -1358,7 +1432,7 @@
         const ex = docState.existing.get(div.dataset.src);
         const size = nf ? nf.size : ex ? ex.size : 0;
         span.textContent = size ? `(${fmtMB(size)}${nf ? ", new" : ""})` : "";
-        span.className = size > LIMITS.fileWarn ? "warn" : "hint";
+        span.className = size > (div.dataset.kind === "sound" ? SOUND_WARN : LIMITS.fileWarn) ? "warn" : "hint";
       }
       const lines = [`<p>new files: ${fresh.length} (${fmtMB(newBytes)}) · removed: ${removed.length} · this event's folder after saving: ${fmtMB(folderBytes)}</p>`];
       if (repoBytes != null) {
@@ -1369,8 +1443,8 @@
       } else {
         lines.push('<p class="hint">repository size unknown (GitHub didn\'t say)</p>');
       }
-      const big = fresh.filter((nf) => nf.size > LIMITS.fileWarn);
-      if (big.length) lines.push(`<p class="warn">${big.length} file(s) over ${fmtMB(LIMITS.fileWarn)}: ${big.map((nf) => esc(nf.name)).join(", ")}.</p>`);
+      const big = fresh.filter((nf) => nf.size > (SOUND_FILE_RE.test(nf.name) ? SOUND_WARN : LIMITS.fileWarn));
+      if (big.length) lines.push(`<p class="warn">${big.length} big file(s) (photos over ${fmtMB(LIMITS.fileWarn)}, sounds over ${fmtMB(SOUND_WARN)}): ${big.map((nf) => esc(nf.name)).join(", ")}.</p>`);
       if (folderBytes > LIMITS.folderWarn) lines.push(`<p class="warn">This event's folder is over ${fmtMB(LIMITS.folderWarn)}. Pick fewer photos, or link an album instead.</p>`);
       $("d-budget").innerHTML = lines.join("");
     }
@@ -1434,8 +1508,8 @@
           all.splice(Math.min(all.length, Number(n.pos) || 0), 0, { kind: "note", text: n.text, date: n.date, title: n.title, private: true });
         });
         for (const b of all) {
-          const thumb = b.kind === "photo" && existing.get(b.src) ? existing.get(b.src).url : "";
-          addBlock(b.kind, { ...b, _thumb: thumb });
+          const url = existing.get(b.src) ? existing.get(b.src).url : "";
+          addBlock(b.kind, { ...b, _thumb: b.kind === "photo" ? url : "", _audio: b.kind === "sound" ? url : "" });
         }
         $("docs-loading").classList.add("hidden");
         $("docs-body").classList.remove("hidden");

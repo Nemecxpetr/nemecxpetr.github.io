@@ -189,6 +189,83 @@ a.tile-link:hover { background: rgba(255, 207, 51, 0.08); }
   color: var(--accent-dim);
 }
 
+/* sound tiles (soundTile in js/event-page.js): the whole tile is the player. A fill sweeps
+   across it as the sound plays (--progress, 0–1); the strip along the bottom is for skipping. */
+.tile-sound {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 1.6rem;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
+
+.tile-sound > :not(.sound-fill):not(.sound-bar) { position: relative; }
+.tile-sound > .sound-head { margin-top: 0; } /* the fill before it isn't a line of text */
+.tile-sound audio { display: none; }
+
+.sound-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 207, 51, 0.16);
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+  pointer-events: none;
+}
+
+.tile-sound:hover,
+.tile-sound:focus-visible { background: rgba(255, 207, 51, 0.06); }
+.tile-sound:focus-visible { outline: 1px solid var(--accent); }
+.tile-sound.is-playing .sound-fill { background: rgba(255, 207, 51, 0.22); }
+
+.sound-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.sound-icon {
+  display: inline-block;
+  min-width: 1.4em;
+  color: var(--accent);
+  letter-spacing: -0.15em;
+}
+
+.sound-time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.sound-name { font-weight: 600; }
+
+/* the skip strip: a thin line, with a taller area to hit */
+.sound-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.1rem;
+  cursor: ew-resize;
+}
+
+.sound-bar-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+}
+
+.tile-sound.is-scrubbing { cursor: ew-resize; }
+.tile-sound.is-scrubbing .sound-bar-line { height: 5px; }
+.tile-sound.is-broken { cursor: default; opacity: 0.6; }
+
 /* photo tiles come from photo-wall.js (.photo-link) and sit in the same columns */
 .event-wall .photo-link { line-height: 0; }
 

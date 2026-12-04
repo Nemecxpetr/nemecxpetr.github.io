@@ -15,6 +15,8 @@
  *       { "kind": "photo", "src": "01-soundcheck.webp", "w": 1600, "h": 1067, "caption": "", "credit": "@x" },
  *       { "kind": "video", "url": "https://youtu.be/…", "caption": "" },        (YouTube, Vimeo, Drive, .mp4)
  *       { "kind": "audio", "url": "https://soundcloud.com/…", "caption": "" },  (SoundCloud, .mp3)
+ *       { "kind": "sound", "src": "rain.mp3", "label": "rain on the roof", "caption": "" },
+ *                                    (a short sound file in the folder: the tile itself is the player)
  *       { "kind": "embed", "src": "https://…player…", "height": 300, "caption": "" },
  *       { "kind": "link",  "url": "https://…", "label": "Review", "caption": "" },
  *       { "kind": "note",  "text": "…", "date": "2026-11-25" },
@@ -31,7 +33,10 @@ export const PRIVATE_DOCS_PATH = "private/docs";
 /** Set by admin/releases.html after signing in, so the public event page only loads Firebase
  *  (to show private notes) in the admin's own browser. */
 export const ADMIN_BROWSER_FLAG = "releasesAdmin.signedIn";
-export const BLOCK_KINDS = ["photo", "video", "audio", "embed", "link", "note", "file"];
+export const BLOCK_KINDS = ["photo", "video", "audio", "sound", "embed", "link", "note", "file"];
+
+/** Sound files a "sound" block may hold (formats every current browser plays). */
+export const SOUND_FILE_RE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i;
 
 export function slugify(value, maxLength = 40) {
   const slug = String(value || "")

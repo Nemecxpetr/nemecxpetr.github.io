@@ -6,7 +6,8 @@
  *
  * Errors (exit code 1): missing / duplicate / malformed ids, a "docs": true entry without
  * events/<id>/docs.json, a folder without its entry, broken docs.json, a block pointing at a
- * file that isn't there, a "private" block in the repo, video/audio files in events/.
+ * file that isn't there, a "private" block in the repo, video files in events/, audio files
+ * in events/ that no "sound" block plays.
  * Warnings: files nothing uses, big files, big folders.
  * Also runs on GitHub (.github/workflows/check-docs.yml) for commits made from the admin page.
  */
@@ -17,10 +18,13 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EVENTS = join(ROOT, "events");
-const KINDS = new Set(["photo", "video", "audio", "embed", "link", "note", "file"]);
+const KINDS = new Set(["photo", "video", "audio", "sound", "embed", "link", "note", "file"]);
+const SOUND_RE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i; // same as SOUND_FILE_RE in js/release-docs.js
+const AUDIO_RE = /\.(mp3|wav|aif|aiff|flac|m4a|aac|ogg|oga|opus)$/i;
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const MB = 1024 * 1024;
 const FILE_WARN = 1 * MB;
+const SOUND_WARN = 3 * MB;
 const FOLDER_WARN = 20 * MB;
 const EVENTS_WARN = 300 * MB;
 
@@ -67,8 +71,8 @@ for (const id of folders) {
   for (const name of files) {
     const size = statSync(join(dir, name)).size;
     folderBytes += size;
-    if (/\.(mp4|mov|m4v|webm|avi|mkv|mp3|wav|aif|aiff|flac|m4a|ogg)$/i.test(name)) err(`events/${id}/${name}: video/audio files don't belong in the repo; link them`);
-    else if (size > FILE_WARN && name !== "docs.json") warn(`events/${id}/${name}: ${mb(size)}`);
+    if (/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(name)) err(`events/${id}/${name}: video files don't belong in the repo; link them`);
+    else if (size > (AUDIO_RE.test(name) ? SOUND_WARN : FILE_WARN) && name !== "docs.json") warn(`events/${id}/${name}: ${mb(size)}`);
   }
   total += folderBytes;
   if (folderBytes > FOLDER_WARN) warn(`events/${id}/: ${mb(folderBytes)} in total`);
@@ -91,23 +95,29 @@ for (const id of folders) {
   }
   if (!blocks.length && !(docs && docs.intro)) warn(`events/${id}/docs.json: empty`);
   const used = new Set(["docs.json"]);
+  const sounds = new Set();
   blocks.forEach((b, i) => {
     const where = `events/${id}/docs.json block ${i + 1}`;
     if (!b || !KINDS.has(b.kind)) return err(`${where}: unknown kind "${b && b.kind}"`);
     if (b.private) err(`${where}: "private" content must not be in the repo (it is public)`);
-    if (b.kind === "photo" || b.kind === "file") {
+    if (b.kind === "photo" || b.kind === "file" || b.kind === "sound") {
       const src = String(b.src || "");
       if (!src) return err(`${where}: no "src"`);
       if (/^(https?:)?\/\//.test(src)) return;
       if (src.includes("/") || src.includes("\\")) return err(`${where}: "src" should be a file name in the folder`);
       if (!files.includes(src)) err(`${where}: ${src} doesn't exist`);
+      if (b.kind === "sound" && !SOUND_RE.test(src)) err(`${where}: ${src} isn't a sound file browsers play (mp3, m4a, ogg, opus, wav, flac)`);
+      if (b.kind === "sound") sounds.add(src);
       used.add(src);
     }
     if ((b.kind === "video" || b.kind === "audio" || b.kind === "link") && !b.url) err(`${where}: no "url"`);
     if (b.kind === "embed" && !b.src) err(`${where}: no "src"`);
     if (b.kind === "note" && !b.text) warn(`${where}: empty note`);
   });
-  for (const name of files) if (!used.has(name)) warn(`events/${id}/${name}: not used by docs.json`);
+  for (const name of files) {
+    if (AUDIO_RE.test(name) && !sounds.has(name)) err(`events/${id}/${name}: audio files belong in the repo only as "sound" blocks`);
+    else if (!used.has(name)) warn(`events/${id}/${name}: not used by docs.json`);
+  }
 }
 
 const documented = [...byId.values()].filter((i) => i.docs === true).length;

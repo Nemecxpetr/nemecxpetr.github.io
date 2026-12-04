@@ -4,7 +4,8 @@
  * The header (title, date, place, roles, collaborators, links) comes from releases.json, so it is
  * never typed twice; the blocks come from events/<id>/docs.json (see release-docs.js).
  * The page has the photos.html look (event-page.css): the info and every block are tiles of one
- * gapless wall, shuffled on every visit; photos use photo-wall.js.
+ * gapless wall, shuffled on every visit; photos use photo-wall.js; a sound file is a tile that is
+ * itself its player (soundTile).
  * In the admin's own browser (signed in on admin/releases.html) private notes from the Firebase
  * database are shown too; nobody else ever loads Firebase here.
  */
@@ -204,6 +205,144 @@ function linkTile(url, label, note, kind = "link") {
   return tile;
 }
 
+// ------------------------------------------------------------------ sound tiles
+
+const SKIP_SECONDS = 5;
+const DRAG_START_PX = 8;   // a sideways move this far turns a tap into scrubbing
+let playingSound = null;   // the <audio> playing now: starting another one pauses it
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * A short sound file as a tile that is itself the player: a tap anywhere plays / pauses, a fill
+ * sweeps across the tile as it plays, dragging sideways (or tapping the strip along the bottom)
+ * skips to that point, Space / Enter play, ← / → skip 5 s. One sound plays at a time.
+ */
+function soundTile(src, label, note) {
+  const fileName = decodeURIComponent(src.split("/").pop() || "").replace(/\.[^.]+$/, "");
+  const name = clean(label) || fileName || "sound";
+  const tile = el("div", "tile tile-text tile-sound");
+  tile.tabIndex = 0;
+  tile.setAttribute("role", "button");
+
+  const audio = document.createElement("audio");
+  audio.preload = "metadata";
+  audio.src = src;
+
+  const fill = el("span", "sound-fill");
+  const bar = el("span", "sound-bar");
+  const barLine = el("span", "sound-bar-line");
+  bar.appendChild(barLine);
+  fill.setAttribute("aria-hidden", "true");
+  bar.setAttribute("aria-hidden", "true");
+
+  const head = el("p", "tile-label sound-head");
+  const icon = el("span", "sound-icon", "▶");
+  const time = el("span", "sound-time");
+  head.append(icon, el("span", "sound-kind", "sound"), time);
+  tile.append(fill, head, el("p", "sound-name", name));
+  if (clean(note)) tile.appendChild(el("p", "tile-dim sound-note", clean(note)));
+  tile.append(bar, audio);
+
+  const show = () => {
+    const d = audio.duration;
+    const p = Number.isFinite(d) && d > 0 ? Math.min(1, audio.currentTime / d) : 0;
+    tile.style.setProperty("--progress", String(p));
+    const total = formatTime(d);
+    time.textContent = !total ? "" : audio.currentTime > 0 || !audio.paused ? `${formatTime(audio.currentTime)} / ${total}` : total;
+  };
+  let frame = 0;
+  const tick = () => {
+    show();
+    frame = audio.paused ? 0 : requestAnimationFrame(tick);
+  };
+  const setPlaying = (playing) => {
+    tile.classList.toggle("is-playing", playing);
+    icon.textContent = playing ? "❚❚" : "▶";
+    tile.setAttribute("aria-label", `${playing ? "Pause" : "Play"} ${name}`);
+  };
+  setPlaying(false);
+
+  audio.addEventListener("loadedmetadata", show);
+  audio.addEventListener("play", () => {
+    if (playingSound && playingSound !== audio) playingSound.pause();
+    playingSound = audio;
+    setPlaying(true);
+    if (!frame) frame = requestAnimationFrame(tick);
+  });
+  audio.addEventListener("pause", () => { setPlaying(false); show(); });
+  audio.addEventListener("ended", () => { audio.currentTime = 0; show(); });
+  audio.addEventListener("seeked", show);
+  audio.addEventListener("error", () => {
+    tile.classList.add("is-broken");
+    time.textContent = "can't play";
+  });
+
+  const play = () => audio.play().catch((error) => console.warn("event: sound", error));
+  const toggle = () => (audio.paused ? play() : audio.pause());
+  const seekBy = (seconds) => {
+    if (!Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration - 0.05, audio.currentTime + seconds));
+    show();
+  };
+  const seekToPointer = (event) => {
+    if (!Number.isFinite(audio.duration)) return;
+    const rect = tile.getBoundingClientRect();
+    const p = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    audio.currentTime = Math.min(audio.duration - 0.05, p * audio.duration);
+    show();
+  };
+
+  // A tap toggles; a sideways drag (or a tap on the bottom strip) scrubs and then plays from there.
+  // touch-action: pan-y (CSS) leaves vertical swipes to the page, so scrolling still works.
+  let drag = null;
+  tile.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    const onBar = !!event.target.closest(".sound-bar");
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, scrubbing: onBar };
+    if (onBar) {
+      tile.setPointerCapture(event.pointerId);
+      tile.classList.add("is-scrubbing");
+      seekToPointer(event);
+    }
+  });
+  tile.addEventListener("pointermove", (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (!drag.scrubbing) {
+      const dx = Math.abs(event.clientX - drag.x);
+      if (dx < DRAG_START_PX || dx < Math.abs(event.clientY - drag.y)) return;
+      drag.scrubbing = true;
+      tile.setPointerCapture(event.pointerId);
+      tile.classList.add("is-scrubbing");
+    }
+    seekToPointer(event);
+  });
+  const endDrag = (event, cancelled) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { scrubbing } = drag;
+    drag = null;
+    tile.classList.remove("is-scrubbing");
+    if (cancelled) return;
+    if (!scrubbing) toggle();
+    else if (audio.paused) play();
+  };
+  tile.addEventListener("pointerup", (event) => endDrag(event, false));
+  tile.addEventListener("pointercancel", (event) => endDrag(event, true));
+  tile.addEventListener("keydown", (event) => {
+    if (event.target !== tile) return;
+    if (event.key === " " || event.key === "Enter") toggle();
+    else if (event.key === "ArrowRight") seekBy(SKIP_SECONDS);
+    else if (event.key === "ArrowLeft") seekBy(-SKIP_SECONDS);
+    else return;
+    event.preventDefault();
+  });
+  return tile;
+}
+
 function renderMedia(block, title) {
   const fig = el("figure", "tile tile-media");
   if (block.kind === "embed") {
@@ -216,6 +355,7 @@ function renderMedia(block, title) {
     const url = clean(block.url);
     if (!url) return null;
     const player = playerFromUrl(url, block.start);
+    if (player && player.type === "audio") return soundTile(player.src, block.label, block.caption);
     if (player && player.type === "iframe") {
       fig.appendChild(iframePlayer(player.src, title, { video: player.video, height: player.height }));
     } else if (player) {
@@ -255,6 +395,7 @@ function shuffle(values) {
  * first; the rest are shuffled on every visit ("gallery" layout: photos first, then the rest).
  */
 function renderBlocks(container, id, docs, title, info) {
+  if (playingSound) playingSound.pause();
   container.innerHTML = "";
   const tiles = [];
   if (docs.intro) {
@@ -269,6 +410,7 @@ function renderBlocks(container, id, docs, title, info) {
     }
     let node = null;
     if (block.kind === "video" || block.kind === "audio" || block.kind === "embed") node = renderMedia(block, title);
+    else if (block.kind === "sound" && clean(block.src)) node = soundTile(resolveSrc(id, block.src), block.label, block.caption);
     else if (block.kind === "note") node = textTile("note", block.text, { head: [clean(block.title), formatDate(block.date)].filter(Boolean).join(" · "), isPrivate: block.private });
     else if (block.kind === "link" && clean(block.url)) node = linkTile(clean(block.url), block.label, block.caption);
     else if (block.kind === "file" && clean(block.src)) {
