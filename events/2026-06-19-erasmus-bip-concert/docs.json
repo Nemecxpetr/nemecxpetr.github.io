@@ -28,11 +28,6 @@
     },
     {
       "kind": "file",
-      "src": "20260619-155835005-ios.heic",
-      "label": "concert"
-    },
-    {
-      "kind": "file",
       "src": "silent-runners-score.pdf",
       "label": "silent runners_score",
       "caption": "Full score"
