@@ -1,0 +1,10 @@
+{
+  "layout": "flow",
+  "blocks": [
+    {
+      "kind": "video",
+      "url": "https://www.youtube.com/embed/VqdCg2qK9lw?si=EGvXuVDtE9Ki12Km",
+      "caption": "live set recording"
+    }
+  ]
+}
