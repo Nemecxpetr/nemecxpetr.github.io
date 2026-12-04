@@ -1,6 +1,6 @@
 {
   "layout": "flow",
-  "intro": "::\nkámen v potoce, musí se nadechnout\nZvuková intervence na pomezí zvukové instalace a body performance zkoumá prostředí řeky. Nechává zesílený hlas tohoto prostředí definovat sám sebe, raději, než ho popisovat. Zkoumá jak amplifikované prostředí dokáže zanechat otisk na entitě stávající se sama sebou.\nPetr Němec nechává řeku být slyšet. Nechat se v ní přeložit a stát se kamenem.\nO čem se zdá kamenům v řece? Voda si prý pamatuje věci. \n::",
+  "intro": "::\nZvuková intervence na pomezí zvukové instalace a body performance zkoumá prostředí řeky. Nechává zesílený hlas tohoto prostředí definovat sám sebe, raději, než ho popisovat. Zkoumá jak amplifikované prostředí dokáže zanechat otisk na entitě stávající se sama sebou.\nPetr Němec nechává řeku být slyšet. Nechat se v ní přeložit a stát se kamenem.\nO čem se zdá kamenům v řece? Voda si prý pamatuje věci. \n::",
   "blocks": [
     {
       "kind": "sound",
