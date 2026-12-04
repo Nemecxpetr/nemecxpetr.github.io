@@ -1,0 +1,36 @@
+{
+  "layout": "flow",
+  "intro": "::\nkámen v potoce, musí se nadechnout\nZvuková intervence na pomezí zvukové instalace a body performance zkoumá prostředí řeky. Nechává zesílený hlas tohoto prostředí definovat sám sebe, raději, než ho popisovat. Zkoumá jak amplifikované prostředí dokáže zanechat otisk na entitě stávající se sama sebou.\nPetr Němec nechává řeku být slyšet. Nechat se v ní přeložit a stát se kamenem.\nO čem se zdá kamenům v řece? Voda si prý pamatuje věci. \n::",
+  "blocks": [
+    {
+      "kind": "sound",
+      "src": "den2-014-self-o2.wav",
+      "label": "den2-014__SELF_o2"
+    },
+    {
+      "kind": "sound",
+      "src": "den2-005-self-o2.wav",
+      "label": "den2-005__SELF_o2"
+    },
+    {
+      "kind": "sound",
+      "src": "den2-008-pair-zivny-potok-002-pair-zivny.wav",
+      "label": "den2-008__PAIR__zivny_potok-002__PAIR__zivny_potok-005"
+    },
+    {
+      "kind": "sound",
+      "src": "den2-008-self-o2.wav",
+      "label": "den2-008__SELF_o2"
+    },
+    {
+      "kind": "sound",
+      "src": "den2-014-pair-folk-zpevy-003.wav",
+      "label": "den2-014__PAIR__folk_zpevy-003"
+    },
+    {
+      "kind": "sound",
+      "src": "den2-014-self-o2-2.wav",
+      "label": "den2-014__SELF_o2"
+    }
+  ]
+}
