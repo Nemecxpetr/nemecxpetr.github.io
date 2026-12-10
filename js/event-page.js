@@ -284,7 +284,8 @@ function scoreTile(url, label, note, title) {
   const mail = el("a", "", SCORE_CONTACT);
   mail.href = `mailto:${SCORE_CONTACT}?subject=${encodeURIComponent(`Score: ${title}`)}`;
   contact.append("Please write to ", mail, " if you want to perform or practise this piece, or to learn more about it. " +
-    "The score is a working version: so far I have always been at the rehearsals, so some information is left out of the PDF.");
+    "Thank you for your interest!"
+  );
   tile.appendChild(contact);
   return tile;
 }
