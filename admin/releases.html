@@ -181,7 +181,7 @@
     <ul id="remote-list" class="list"></ul>
 
     <h2>documentation</h2>
-    <p class="hint">Photos, video/audio links, notes and files for an entry of releases.json (entries added above need merging first). Saving commits to GitHub with the token above; private notes go to the database only.</p>
+    <p class="hint"><b>edit info</b>: the abstract (the short annotation), title, place, links, CV. <b>document</b> / <b>edit docs</b>: photos, video/audio links, notes and files for an entry of releases.json (entries added above need merging first). Saving commits to GitHub with the token above; private notes go to the database only.</p>
     <input type="text" id="docs-filter" placeholder="filter by title, place, year…" />
     <ul id="docs-list" class="list"></ul>
 
@@ -282,7 +282,7 @@
         </div>
         <label for="d-intro">longer text: on the page only (optional)</label>
         <textarea id="d-intro"></textarea>
-        <div class="hint">Shown right after the abstract ("about"). The short annotation itself goes in the entry's abstract (edit the entry), not here.</div>
+        <div class="hint">Shown right after the abstract ("about"). The short annotation itself goes in the entry's abstract ("edit info" in the list), not here.</div>
 
         <div id="d-blocks"></div>
 
@@ -466,7 +466,7 @@
       const sub = [item.event && item.event !== item.title ? item.event : "", place].filter(Boolean).join(" · ");
       return `
         <div class="meta">
-          <div class="date">${esc(item.date)}${item.dateEnd ? ` → ${esc(item.dateEnd)}` : ""}${upcoming ? '<span class="tag up">upcoming</span>' : ""}${item.hidden ? '<span class="tag">hidden</span>' : ""}${item.cv ? '<span class="tag">cv</span>' : ""}${item.docs === true ? '<span class="tag merging">docs</span>' : ""}${item._remoteId && isMerging(item._remoteId) ? '<span class="tag merging">merged, deploying…</span>' : ""}</div>
+          <div class="date">${esc(item.date)}${item.dateEnd ? ` → ${esc(item.dateEnd)}` : ""}${upcoming ? '<span class="tag up">upcoming</span>' : ""}${item.hidden ? '<span class="tag">hidden</span>' : ""}${item.cv ? '<span class="tag">cv</span>' : ""}${item.docs === true ? '<span class="tag merging">docs</span>' : ""}${!String(item.abstract || "").trim() ? '<span class="tag">no abstract</span>' : ""}${item._remoteId && isMerging(item._remoteId) ? '<span class="tag merging">merged, deploying…</span>' : ""}</div>
           <div class="title">${esc(item.title)}</div>
           ${sub ? `<div class="sub">${esc(sub)}</div>` : ""}
         </div>
@@ -951,7 +951,7 @@
         .map((item) => {
           const ok = isValidReleaseId(item.id);
           const actions = ok
-            ? `<button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button><a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>`
+            ? `<button class="small" data-edit-repo="${esc(item.id)}" title="abstract, title, links, CV …">edit info</button><button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button><a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>`
             : '<span class="hint">no "id" in releases.json</span>';
           return `<li>${itemHtml(item, actions)}</li>`;
         });
