@@ -13,7 +13,11 @@
     "country": "Czech Republic",
     "collaborators": [],
     "links": {
-      "primary": null,
+      "primary": {
+        "label": "Event",
+        "url": "https://fb.me/e/7NSd0vwLc",
+        "platform": "facebook"
+      },
       "secondary": []
     },
     "firebaseId": "-P7Hu-XPIojo6xzEx-Yt"
