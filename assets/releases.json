@@ -790,33 +790,18 @@
     "event": "",
     "type": "performance",
     "format": "collaboration / performance",
-    "artistRoles": [
-      "composer"
-    ],
+    "artistRoles": ["composer"],
     "venue": "Divadlo na Orlí",
     "city": "Brno",
     "country": "Czech Republic",
     "abstract": "A moment when a connection breaks so that another can form. A search for existence in the fragile space between the imagined and the real, between memory and imagination.",
-    "collaborators": [
-      {
-        "name": "DDD",
-        "role": ""
-      },
-      {
-        "name": "Vladěna Klimek",
-        "role": ""
-      },
-      {
-        "name": "Amálie Cuplová",
-        "role": ""
-      }
-    ],
+    "collaborators": ["[object Object]", "[object Object]", "[object Object]"],
     "context": "",
     "links": {
       "primary": {
         "label": "Video",
-        "url": "portfolio.html",
-        "platform": "portfolio"
+        "url": "https://www.youtube.com/embed/skIycvHkkaQ?si=tmVQPbKVNBwoxS_q",
+        "platform": "Youtube"
       },
       "secondary": []
     }
