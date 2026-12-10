@@ -1,0 +1,11 @@
+{
+  "layout": "flow",
+  "blocks": [
+    {
+      "kind": "photo",
+      "src": "041-r1-40.webp",
+      "w": 1600,
+      "h": 1081
+    }
+  ]
+}
