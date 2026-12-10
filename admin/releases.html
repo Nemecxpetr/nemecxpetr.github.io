@@ -949,7 +949,7 @@
         .map((item) => {
           const ok = isValidReleaseId(item.id);
           const actions = ok
-            ? `<button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button>${item.docs === true ? `<a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>` : ""}`
+            ? `<button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button><a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>`
             : '<span class="hint">no "id" in releases.json</span>';
           return `<li>${itemHtml(item, actions)}</li>`;
         });

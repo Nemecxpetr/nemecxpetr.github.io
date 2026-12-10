@@ -1,9 +1,11 @@
 /**
  * Event documentation: shared helpers.
  *
- * Every entry in assets/releases.json has a stable `"id"` (e.g. "2026-11-24-melting-giants-brno").
- * An entry with `"docs": true` has a folder `events/<id>/` holding `docs.json` (the blocks, in
- * edit order) and its photos / files; the page `event.html?e=<id>` shows it.
+ * Every entry in assets/releases.json has a stable `"id"` (e.g. "2026-11-24-melting-giants-brno")
+ * and with it a page, `event.html?e=<id>`: description, facts, links and player come from the
+ * entry itself (typed once, in releases.json). An entry with `"docs": true` also has a folder
+ * `events/<id>/` holding `docs.json` (the blocks, in edit order) and its photos / files, which
+ * the same page shows as well. CV, dates and home link every past entry to its page.
  * Entries and documentation are added on admin/releases.html (phone or computer).
  * `node tools/check-docs.mjs` checks that ids, flags, folders and files agree.
  *
@@ -62,13 +64,20 @@ export function isValidReleaseId(id) {
   return typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(id);
 }
 
+/** The entry has a documentation folder (events/<id>/docs.json) with photos, notes, files … */
 export function hasDocs(item) {
   return Boolean(item && item.docs === true && isValidReleaseId(item.id));
 }
 
-/** Relative link to the documentation page (prefix it with the site URL for PDFs). */
-export function docsHref(item) {
-  return hasDocs(item) ? `event.html?e=${encodeURIComponent(item.id)}` : "";
+/** Every entry with an id has a page: built from releases.json (description, facts, links,
+ *  player), plus the blocks of docs.json when there is one. */
+export function hasPage(item) {
+  return Boolean(item && isValidReleaseId(item.id));
+}
+
+/** Relative link to the entry's page (prefix it with the site URL for PDFs). */
+export function pageHref(item) {
+  return hasPage(item) ? `event.html?e=${encodeURIComponent(item.id)}` : "";
 }
 
 export function eventFolder(id, base = "") {

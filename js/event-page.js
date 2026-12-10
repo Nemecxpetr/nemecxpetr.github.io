@@ -1,8 +1,12 @@
 /**
- * event.html?e=<id>: the documentation of one entry of assets/releases.json.
+ * event.html?e=<id>: the page of one entry of assets/releases.json (every entry with an id has one).
  *
- * The header (title, date, place, roles, collaborators, links) comes from releases.json, so it is
- * never typed twice; the blocks come from events/<id>/docs.json (see release-docs.js).
+ * Everything about the entry gathers here, each fact typed once:
+ *   - from releases.json: the info tile (title, date, place, roles, collaborators, description)
+ *     and a tile for each link and for the `embed` player (YouTube / SoundCloud / Vimeo links
+ *     play in place);
+ *   - from events/<id>/docs.json, if the entry has `"docs": true`: photos, notes, sounds, files …
+ *     (see release-docs.js). A link or player that docs.json already shows isn't shown twice.
  * The page has the photos.html look (event-page.css): the info and every block are tiles of one
  * gapless wall, shuffled on every visit; photos use photo-wall.js; a sound file is a tile that is
  * itself its player (soundTile).
@@ -16,6 +20,7 @@ import {
   DOCS_FILE,
   PRIVATE_DOCS_PATH,
   eventFolder,
+  hasDocs,
   isValidReleaseId,
   normalizeDocs,
   playerFromUrl
@@ -163,14 +168,69 @@ function renderInfo(item, id) {
   appendRichText(tile, clean(item.abstract));
   appendRichText(tile, clean(item.context) || clean(item.notes));
 
-  const links = item.links && typeof item.links === "object" && !Array.isArray(item.links)
-    ? [item.links.primary, ...(Array.isArray(item.links.secondary) ? item.links.secondary : [])]
-    : Array.isArray(item.links) ? item.links : [];
+  // The entry's links are tiles of their own (releaseBlocks); this row just leads back to the list.
   const row = el("p", "event-links");
-  links.filter((l) => l && clean(l.url) && clean(l.label)).forEach((l) => row.appendChild(makeLink(l.url, l.label)));
   row.appendChild(makeLink(`dates.html?focus=${encodeURIComponent(id)}`, "All dates"));
   tile.appendChild(row);
   return tile;
+}
+
+/** What a link or player points at, so the same video / page isn't shown twice. */
+function mediaKey(url) {
+  const value = clean(url);
+  if (!value) return "";
+  const player = playerFromUrl(value);
+  let key = player && player.src ? player.src : value;
+  if (player && /youtube|vimeo|drive\.google/.test(key)) key = key.replace(/[?#].*$/, ""); // ignore start times
+  return key.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
+}
+
+function releaseLinks(item) {
+  const links = item.links && typeof item.links === "object" && !Array.isArray(item.links)
+    ? [item.links.primary, ...(Array.isArray(item.links.secondary) ? item.links.secondary : [])]
+    : Array.isArray(item.links) ? item.links : [];
+  return links.filter((l) => l && clean(l.url));
+}
+
+/**
+ * The entry's `embed` and links as docs.json-style blocks: a YouTube / Vimeo / SoundCloud link
+ * becomes a player, anything else a link tile. Skips what `docsBlocks` already show.
+ */
+function releaseBlocks(item, docsBlocks) {
+  const seen = new Set(docsBlocks.map((b) => mediaKey(b.kind === "embed" ? b.src : b.url)).filter(Boolean));
+  const blocks = [];
+  const add = (key, block) => {
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    blocks.push(block);
+  };
+
+  const embed = item.embed && typeof item.embed === "object" ? item.embed : null;
+  const embedSrc = clean(embed && embed.src);
+  let embedHost = "";
+  if (embedSrc) {
+    embedHost = hostLabel(embedSrc);
+    // same rule as the dates cards (releases.js): video is 16:9, an audio player keeps its height
+    const type = clean(embed.type).toLowerCase();
+    const isVideo = type === "youtube" || type === "video" || /youtube(?:-nocookie)?\.com\/embed\//i.test(embedSrc);
+    const height = Number(embed.height);
+    add(mediaKey(embedSrc), {
+      kind: "embed",
+      src: embedSrc,
+      height: isVideo ? 0 : Number.isFinite(height) ? Math.max(120, Math.min(520, height)) : 300
+    });
+  }
+
+  for (const link of releaseLinks(item)) {
+    const url = clean(link.url);
+    const label = clean(link.label);
+    // a link to what the embed already plays (e.g. the SoundCloud page of the embedded track) stays a link
+    const player = playerFromUrl(url);
+    if (player && player.src && hostLabel(player.src) === embedHost) add(mediaKey(url), { kind: "link", url, label });
+    else if (player) add(mediaKey(url), { kind: player.video === false || player.type === "audio" ? "audio" : "video", url, label, caption: label });
+    else add(mediaKey(url), { kind: "link", url, label });
+  }
+  return blocks;
 }
 
 // ------------------------------------------------------------------ tiles
@@ -394,7 +454,7 @@ function shuffle(values) {
  * Every block becomes a tile of one gapless wall (the photos.html look). The info tile comes
  * first; the rest are shuffled on every visit ("gallery" layout: photos first, then the rest).
  */
-function renderBlocks(container, id, docs, title, info) {
+function renderBlocks(container, id, docs, title, info, extraBlocks = []) {
   if (playingSound) playingSound.pause();
   container.innerHTML = "";
   const tiles = [];
@@ -402,7 +462,7 @@ function renderBlocks(container, id, docs, title, info) {
     const intro = textTile("intro", docs.intro);
     if (intro) tiles.push({ node: intro });
   }
-  for (const block of docs.blocks) {
+  for (const block of [...extraBlocks, ...docs.blocks]) {
     if (block.kind === "photo") {
       const src = resolveSrc(id, block.src);
       if (src) tiles.push({ photo: { src, credit: block.credit, caption: block.caption, width: Number(block.w), height: Number(block.h) } });
@@ -551,19 +611,22 @@ async function init() {
   const title = clean(item.title) || clean(item.event) || "Event";
 
   let docs = { layout: "flow", intro: "", blocks: [] };
-  try {
-    const resp = await fetch(eventFolder(id) + DOCS_FILE, { cache: "no-cache" });
-    if (resp.ok) docs = normalizeDocs(await resp.json());
-  } catch (error) {
-    console.warn("event: docs.json unavailable", error);
+  if (hasDocs(item)) {
+    try {
+      const resp = await fetch(eventFolder(id) + DOCS_FILE, { cache: "no-cache" });
+      if (resp.ok) docs = normalizeDocs(await resp.json());
+    } catch (error) {
+      console.warn("event: docs.json unavailable", error);
+    }
   }
-  renderBlocks(container, id, docs, title, info);
-  if (!docs.blocks.length && !docs.intro) showStatus("No documentation yet.", false);
+  const fromRelease = releaseBlocks(item, docs.blocks);
+  const shown = renderBlocks(container, id, docs, title, info, fromRelease);
+  if (!shown) showStatus("No documentation yet.", false);
 
   const privateNotes = await loadPrivateNotes(id);
   if (privateNotes.length) {
     document.getElementById("event-status").hidden = true;
-    renderBlocks(container, id, withPrivateNotes(docs, privateNotes), title, info);
+    renderBlocks(container, id, withPrivateNotes(docs, privateNotes), title, info, fromRelease);
   }
 }
 

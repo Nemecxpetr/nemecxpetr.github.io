@@ -11,8 +11,10 @@
   <link rel="stylesheet" href="event-page.css" />
 </head>
 
-<!-- One page for every documented event: event.html?e=<id from assets/releases.json>.
-     Content: events/<id>/docs.json (see js/release-docs.js); edit it on admin/releases.html.
+<!-- One page for every entry of assets/releases.json: event.html?e=<id>.
+     Description, facts, links and player: the entry in releases.json. Photos, notes, sounds, files:
+     events/<id>/docs.json when the entry has "docs": true (see js/release-docs.js); edit both on
+     admin/releases.html.
      Same look as photos.html: black, yellow monospace, a full-width gapless wall of shuffled tiles. -->
 <body>
   <main>

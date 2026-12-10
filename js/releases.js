@@ -4,12 +4,12 @@
  * - Renders "upcoming", "past dates" and "latest stream" blocks on the home page, and the
  *   full list on dates.html (with each entry's player, if it has an `embed`)
  * - Computes a consistent side-column width based on longest link word
- * - Entries with documentation (`"docs": true`, see release-docs.js): the whole card opens
- *   event.html (clicks on the card's own links and players still do their own thing)
+ * - Past entries: the whole card opens the entry's own page, event.html?e=<id> (see
+ *   release-docs.js; clicks on the card's own links and players still do their own thing)
  */
 
 import { fetchAllReleases, STATIC_RELEASES_URL } from "./releases-source.js";
-import { docsHref, hasDocs } from "./release-docs.js";
+import { hasPage, pageHref } from "./release-docs.js";
 
 const DEFAULT_RELEASES_URL = STATIC_RELEASES_URL;
 const RELEASE_FOCUS_CLASS = "release-focus-flash";
@@ -391,9 +391,9 @@ function getReleaseKey(item) {
   return "";
 }
 
-/** Home-page past cards: straight to the documentation when there is some. */
+/** Home-page past cards: straight to the entry's own page. */
 function buildPastCardHref(item) {
-  return docsHref(item) || buildReleaseFocusHref(item);
+  return pageHref(item) || buildReleaseFocusHref(item);
 }
 
 function buildReleaseFocusHref(item) {
@@ -710,9 +710,9 @@ function createReleaseCard(item, options) {
     card.classList.add("release-has-embed");
     card.appendChild(createReleaseEmbed(embed, titleText || event || "Release"));
   }
-  // With documentation the whole card opens it (its own links and players still work).
-  if (allowLinks && hasDocs(item)) {
-    makeCardOpenDocs(card, docsHref(item), titleText || event || "this date");
+  // A past card opens the entry's own page (its own links and players still work).
+  if (allowLinks && !isUpcoming && hasPage(item)) {
+    makeCardOpenDocs(card, pageHref(item), titleText || event || "this date");
   }
   if (typeof opts.cardHref === "string" && opts.cardHref && !allowLinks) {
     const cardLink = document.createElement("a");
@@ -731,7 +731,7 @@ function makeCardOpenDocs(card, href, label) {
   card.classList.add("release-opens-docs");
   card.tabIndex = 0;
   card.setAttribute("role", "link");
-  card.setAttribute("aria-label", `Open the documentation of ${label}`);
+  card.setAttribute("aria-label", `Open the page of ${label}`);
   const open = (newTab) => {
     if (newTab) window.open(href, "_blank", "noopener");
     else window.location.href = href;
@@ -1257,7 +1257,7 @@ async function loadReleases({
         cardHref: buildPastCardHref,
         cardAriaLabel: (item) => {
           const label = cleanText(item.title) || cleanText(item.event) || cleanText(item.work) || "release";
-          return hasDocs(item) ? `Open the documentation of ${label}` : `Open ${label} in all dates`;
+          return hasPage(item) ? `Open the page of ${label}` : `Open ${label} in all dates`;
         }
       };
       releaseRuntimeState.latestItems = latest;
