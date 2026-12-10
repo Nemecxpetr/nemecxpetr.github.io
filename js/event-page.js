@@ -29,6 +29,8 @@ import {
 import { renderPhotoWall } from "./photo-wall.js";
 
 const SDK = "10.12.2";
+/** Every PDF on an event page is treated as a score and gets this note (scoreTile). */
+const SCORE_CONTACT = "nemecxpetr@gmail.com";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
@@ -266,6 +268,27 @@ function linkTile(url, label, note, kind = "link") {
   return tile;
 }
 
+/**
+ * A PDF (usually a score): the download link plus a standing note with a mail link. Not one big
+ * <a> like linkTile, because the mail link can't sit inside another link.
+ */
+function scoreTile(url, label, note, title) {
+  const tile = el("div", "tile tile-text tile-score");
+  tile.appendChild(el("p", "tile-label", "score"));
+  const file = makeLink(url, "", "tile-file score-file");
+  file.appendChild(el("span", "tile-link-label", label));
+  tile.appendChild(file);
+  if (clean(note)) tile.appendChild(el("p", "tile-dim", clean(note)));
+
+  const contact = el("p", "event-text tile-dim score-note");
+  const mail = el("a", "", SCORE_CONTACT);
+  mail.href = `mailto:${SCORE_CONTACT}?subject=${encodeURIComponent(`Score: ${title}`)}`;
+  contact.append("Please write to ", mail, " if you want to perform or practise this piece, or to learn more about it. " +
+    "The score is a working version: so far I have always been at the rehearsals, so some information is left out of the PDF.");
+  tile.appendChild(contact);
+  return tile;
+}
+
 // ------------------------------------------------------------------ sound tiles
 
 const SKIP_SECONDS = 5;
@@ -472,7 +495,10 @@ function renderBlocks(container, id, docs, title, head, extraBlocks = []) {
     else if (block.kind === "link" && clean(block.url)) node = linkTile(clean(block.url), block.label, block.caption);
     else if (block.kind === "file" && clean(block.src)) {
       const label = clean(block.label) || clean(block.src).split("/").pop();
-      node = linkTile(resolveSrc(id, block.src), label, block.caption, "file");
+      const url = resolveSrc(id, block.src);
+      node = /\.pdf$/i.test(clean(block.src))
+        ? scoreTile(url, label, block.caption, title)
+        : linkTile(url, label, block.caption, "file");
     }
     if (node) tiles.push({ node });
   }

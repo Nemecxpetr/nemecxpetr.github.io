@@ -159,6 +159,10 @@ a.tile-link:hover { background: rgba(255, 207, 51, 0.08); }
 .tile-link-label::after { content: " \2197"; font-weight: 400; }
 .tile-file .tile-link-label::after { content: " \2193"; }
 
+/* score tiles (PDFs): download link + the standing "write to me" note */
+.score-file { display: block; }
+.score-file:hover .tile-link-label { text-decoration: underline; text-underline-offset: 2px; }
+
 /* media tiles: players edge to edge, caption below */
 .tile-media { background: #000; }
 
