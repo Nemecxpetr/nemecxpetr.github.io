@@ -5,7 +5,8 @@
  *   - from releases.json: the info tile (title, date, place, roles, collaborators, `context`),
  *     the "about" tile right after it (the `abstract`, the entry's annotation) and a tile for each link and for the `embed` player (YouTube / SoundCloud / Vimeo links
  *     play in place);
- *   - from events/<id>/docs.json, if the entry has `"docs": true`: photos, notes, sounds, files …
+ *   - from events/<id>/docs.json, if the entry has `"docs": true`: a longer text (`intro`, the
+ *     "more" tile, pinned after "about") and photos, notes, sounds, files … (shuffled)
  *     (see release-docs.js). A link or player that docs.json already shows isn't shown twice.
  * The page has the photos.html look (css/event-page.css): the info and every block are tiles of one
  * gapless wall, shuffled on every visit; photos use photo-wall.js; a sound file is a tile that is
@@ -458,10 +459,6 @@ function renderBlocks(container, id, docs, title, head, extraBlocks = []) {
   if (playingSound) playingSound.pause();
   container.innerHTML = "";
   const tiles = [];
-  if (docs.intro) {
-    const intro = textTile("intro", docs.intro);
-    if (intro) tiles.push({ node: intro });
-  }
   for (const block of [...extraBlocks, ...docs.blocks]) {
     if (block.kind === "photo") {
       const src = resolveSrc(id, block.src);
@@ -609,7 +606,6 @@ async function init() {
   }
   const info = renderInfo(item, id);
   const about = textTile("about", clean(item.abstract));
-  const head = [info, about].filter(Boolean);
   const title = clean(item.title) || clean(item.event) || "Event";
 
   let docs = { layout: "flow", intro: "", blocks: [] };
@@ -621,9 +617,11 @@ async function init() {
       console.warn("event: docs.json unavailable", error);
     }
   }
+  // pinned first, in reading order: info, the abstract ("about"), docs.json's longer text ("more")
+  const head = [info, about, docs.intro ? textTile("more", docs.intro) : null].filter(Boolean);
   const fromRelease = releaseBlocks(item, docs.blocks);
   const shown = renderBlocks(container, id, docs, title, head, fromRelease);
-  if (!shown && !about) showStatus("No documentation yet.", false);
+  if (!shown && head.length < 2) showStatus("No documentation yet.", false);
 
   const privateNotes = await loadPrivateNotes(id);
   if (privateNotes.length) {
