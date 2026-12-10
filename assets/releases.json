@@ -255,6 +255,7 @@
     "event": "Erasmus BIP",
     "type": "concert",
     "format": "concert",
+    "abstract": "Petr Němec a Patrik Rašman - Silentrunners\n\nComposition interpreting the contemporary landscape, with a particular focus on its colonization by high-power transmitters and electrical grids as mythological creatures.\nZeno's paradoxes of motion argue about the impossibility of movement, which serves as lens through which to view the seemingly static, frozen-like network of power lines that punctuates our environment.\nThe piece is composed as three movements evolving from tonal landscape to an organic game for performers where they act and play as sovereign entities deciding what it sounds to be part of the network.\n\nBoth students of electroacoustic composition at JAMU:\n\nPetr Němec \ndevelops a sound-based practice at the intersection of composition, performance, installation, and participatory situations. In his work, sound is understood not only as an ~*acoustic phenomenon~~°,\nbut as a     | ]  material force  [ |    and a relational medium through which porous boundaries between the human body, technical systems, and the environment can be explored.\n\nPatrik Rašman (ELCOMP JAMU)\nplays some instruments ~~~ a little bit~~ mostly in his bedroom. By doing so he explores how the music practice shifts in the context of post-internet environment. Seeking material in his dreams as well as lived reality and shaping it in through the intimate moments and little things existing only in the bedroom cosmos. \n\n~~let's play some hakis when it all ends",
     "artistRoles": [
       "composer",
       "performer"
@@ -328,7 +329,7 @@
     "country": "Czech Republic",
     "collaborators": [],
     "context": "",
-    "abstract": "",
+    "abstract": "::\nZvuková intervence na pomezí zvukové instalace a body performance zkoumá prostředí řeky. Nechává zesílený hlas tohoto prostředí definovat sám sebe, raději, než ho popisovat. Zkoumá jak amplifikované prostředí dokáže zanechat otisk na entitě stávající se sama sebou.\nPetr Němec nechává řeku být slyšet. Nechat se v ní přeložit a stát se kamenem.\nO čem se zdá kamenům v řece? Voda si prý pamatuje věci. \n::",
     "links": {
       "primary": {
         "label": "Event",
@@ -507,6 +508,7 @@
     "event": "Multicreations HF JAMU",
     "type": "installation",
     "format": "sound installation",
+    "abstract": "chillcouch is a resonating sound object for one or two people. It offers a moment of calm in the middle of the theatre bustle. The installation was inspired by the atmosphere of shared artists' studios. It invites you to stop \"working\" for a while and drift along the border between waking and dreaming.\n\nWhen you lean back, the object comes alive with a gentle \"purring\" that you can feel. The sound is made from an altered recording of the artist's own heartbeat. The movement of the crowd around you turns into soft vibrations, and your body, ribs and limbs become sensors that take in the whole room. It is a small refuge for unproductive rest, where you become a real part of the space and not only a spectator.\n\nYou can use it for a moment of \"deep loafing\" before and after the concert.",
     "artistRoles": [
       "sound-artist",
       "maker",
