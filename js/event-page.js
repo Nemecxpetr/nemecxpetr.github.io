@@ -2,8 +2,8 @@
  * event.html?e=<id>: the page of one entry of assets/releases.json (every entry with an id has one).
  *
  * Everything about the entry gathers here, each fact typed once:
- *   - from releases.json: the info tile (title, date, place, roles, collaborators, description)
- *     and a tile for each link and for the `embed` player (YouTube / SoundCloud / Vimeo links
+ *   - from releases.json: the info tile (title, date, place, roles, collaborators, `context`),
+ *     the "about" tile right after it (the `abstract`, the entry's annotation) and a tile for each link and for the `embed` player (YouTube / SoundCloud / Vimeo links
  *     play in place);
  *   - from events/<id>/docs.json, if the entry has `"docs": true`: photos, notes, sounds, files …
  *     (see release-docs.js). A link or player that docs.json already shows isn't shown twice.
@@ -165,7 +165,7 @@ function renderInfo(item, id) {
     .filter((r) => r && r !== "release artist" && r !== "maker");
   if (roles.length) tile.appendChild(el("p", "tile-dim", roles.join(" · ")));
 
-  appendRichText(tile, clean(item.abstract));
+  // the abstract is a tile of its own ("about", right after this one); the short note stays here
   appendRichText(tile, clean(item.context) || clean(item.notes));
 
   // The entry's links are tiles of their own (releaseBlocks); this row just leads back to the list.
@@ -451,10 +451,10 @@ function shuffle(values) {
 }
 
 /**
- * Every block becomes a tile of one gapless wall (the photos.html look). The info tile comes
- * first; the rest are shuffled on every visit ("gallery" layout: photos first, then the rest).
+ * Every block becomes a tile of one gapless wall (the photos.html look). The `head` tiles (info,
+ * about) come first; the rest are shuffled on every visit ("gallery" layout: photos first).
  */
-function renderBlocks(container, id, docs, title, info, extraBlocks = []) {
+function renderBlocks(container, id, docs, title, head, extraBlocks = []) {
   if (playingSound) playingSound.pause();
   container.innerHTML = "";
   const tiles = [];
@@ -483,7 +483,7 @@ function renderBlocks(container, id, docs, title, info, extraBlocks = []) {
   const ordered = docs.layout === "gallery"
     ? [...shuffle(tiles.filter((t) => t.photo)), ...shuffle(tiles.filter((t) => !t.photo))]
     : shuffle(tiles);
-  if (info) ordered.unshift({ node: info });
+  ordered.unshift(...head.map((node) => ({ node })));
 
   // Photo tiles come from photo-wall.js; rendered into the wall itself so its click handler
   // (open full size) keeps working after they are moved into the columns.
@@ -608,6 +608,8 @@ async function init() {
     return;
   }
   const info = renderInfo(item, id);
+  const about = textTile("about", clean(item.abstract));
+  const head = [info, about].filter(Boolean);
   const title = clean(item.title) || clean(item.event) || "Event";
 
   let docs = { layout: "flow", intro: "", blocks: [] };
@@ -620,13 +622,13 @@ async function init() {
     }
   }
   const fromRelease = releaseBlocks(item, docs.blocks);
-  const shown = renderBlocks(container, id, docs, title, info, fromRelease);
-  if (!shown) showStatus("No documentation yet.", false);
+  const shown = renderBlocks(container, id, docs, title, head, fromRelease);
+  if (!shown && !about) showStatus("No documentation yet.", false);
 
   const privateNotes = await loadPrivateNotes(id);
   if (privateNotes.length) {
     document.getElementById("event-status").hidden = true;
-    renderBlocks(container, id, withPrivateNotes(docs, privateNotes), title, info, fromRelease);
+    renderBlocks(container, id, withPrivateNotes(docs, privateNotes), title, head, fromRelease);
   }
 }
 
