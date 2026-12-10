@@ -1,13 +1,13 @@
-import { initBackgroundFx } from "./js/background-fx.js";
-import { initReleases } from "./js/releases.js";
-import { initPhotosGallery } from "./js/photos.js";
+import { initBackgroundFx } from "./background-fx.js";
+import { initReleases } from "./releases.js";
+import { initPhotosGallery } from "./photos.js";
 import {
   isAudioEnabled,
   playPluck,
   playSineTone,
   setAudioEnabled,
   unlockAudioContext
-} from "./js/audio-pluck.js";
+} from "./audio-pluck.js";
 
 const PORTFOLIO_PRINT_SOURCE_URL = "https://pjotrgerman.xyz/";
 

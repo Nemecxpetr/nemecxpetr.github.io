@@ -1,7 +1,7 @@
 /**
  * Photo wall: the photos.html look, shared with the event documentation pages (event.html).
  *
- * - Masonry columns with no gaps (CSS columns, see photo-wall.css); with `maxColumns`, a wall
+ * - Masonry columns with no gaps (CSS columns, see css/photo-wall.css); with `maxColumns`, a wall
  *   of only a few photos becomes one row of equally tall photos instead.
  * - Optional credit tag in the corner of a photo ("@photographer").
  * - Click opens the photo full size over a blurred page; the browser's back button,

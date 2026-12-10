@@ -1,5 +1,7 @@
 # Local tooling and scripts
 *.ps1
+!tools/*.ps1
+!articles/export-article-pdf.ps1
 *.bat
 *.cmd
 *.sh

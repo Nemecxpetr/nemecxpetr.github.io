@@ -9,7 +9,7 @@ Individual graph-backed articles use `/articles/?article=<article-key>`.
 
 ## Shared code architecture
 
-This page reuses the global `main.js` bootstrap for background FX.
+This page reuses the global `js/main.js` bootstrap for background FX.
 
 Page-specific FX settings are passed via `#fx` data attributes in
 `articles/index.html`:

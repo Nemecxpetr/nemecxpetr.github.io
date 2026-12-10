@@ -7,7 +7,7 @@
  *     play in place);
  *   - from events/<id>/docs.json, if the entry has `"docs": true`: photos, notes, sounds, files …
  *     (see release-docs.js). A link or player that docs.json already shows isn't shown twice.
- * The page has the photos.html look (event-page.css): the info and every block are tiles of one
+ * The page has the photos.html look (css/event-page.css): the info and every block are tiles of one
  * gapless wall, shuffled on every visit; photos use photo-wall.js; a sound file is a tile that is
  * itself its player (soundTile).
  * In the admin's own browser (signed in on admin/releases.html) private notes from the Firebase

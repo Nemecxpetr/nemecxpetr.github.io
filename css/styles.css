@@ -776,7 +776,7 @@ body[data-release-page="true"].print-mode .release-secondary-action {
 }
 
 .research-link.research-highlight {
-  background-image: url("assets/exconv-highlight.png");
+  background-image: url("../assets/exconv-highlight.png");
   background-size: cover;
   background-position: center;
   color: var(--fg);
@@ -1039,7 +1039,7 @@ body[data-release-page="true"].print-mode .release-secondary-action {
   height: 140px;
   padding: 0;
   justify-content: center;
-  background-image: url("assets/exconv-highlight.png");
+  background-image: url("../assets/exconv-highlight.png");
   background-size: cover;
   background-position: center;
   color: var(--fg);

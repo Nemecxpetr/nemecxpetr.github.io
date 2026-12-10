@@ -15,7 +15,7 @@
  *
  * The manifest is a plain JSON array of filenames living inside
  * `assets/promo/`, e.g. ["one.jpg", "two.jpg"]. Regenerate it with
- * `build-photos-manifest.ps1` any time photos are added or removed
+ * `tools/build-photos-manifest.ps1` any time photos are added or removed
  * from that folder — this module never tries to list the folder itself,
  * since static hosting has no directory listing to read.
  */
@@ -313,13 +313,13 @@ export function initPhotosGallery() {
   loadManifest()
     .then((files) => {
       if (!files.length) {
-        statusEl.textContent = "No photos yet — add images to assets/promo/ and run build-photos-manifest.ps1.";
+        statusEl.textContent = "No photos yet — add images to assets/promo/ and run tools/build-photos-manifest.ps1.";
         return;
       }
       renderPhotos(stage, statusEl, toolbar, files);
     })
     .catch((error) => {
       console.warn("Failed to load photos manifest", error);
-      statusEl.textContent = "Couldn't load the photo list. Run build-photos-manifest.ps1 after updating assets/promo/.";
+      statusEl.textContent = "Couldn't load the photo list. Run tools/build-photos-manifest.ps1 after updating assets/promo/.";
     });
 }
