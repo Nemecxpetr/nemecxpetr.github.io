@@ -683,7 +683,6 @@
   },
   {
     "id": "2025-12-29-this-is-the-end",
-    "docs": true,
     "date": "2025-12-29",
     "dateEnd": "2025-12-30",
     "title": "This Is the End",
@@ -823,6 +822,7 @@
   },
   {
     "id": "2025-10-30-becoming-fish-bird",
+    "docs": true,
     "date": "2025-10-30",
     "dateEnd": null,
     "title": "Becoming Fish/Bird",
