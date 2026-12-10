@@ -22,7 +22,9 @@
  *       { "kind": "embed", "src": "https://…player…", "height": 300, "caption": "" },
  *       { "kind": "link",  "url": "https://…", "label": "Review", "caption": "" },
  *       { "kind": "note",  "text": "…", "date": "2026-11-25" },
- *       { "kind": "file",  "src": "programme.pdf", "label": "Programme" } ] }
+ *       { "kind": "file",  "src": "programme.pdf", "label": "Programme" },
+ *       { "kind": "file",  "src": "score.pdf", "label": "Score", "score": true } ] }
+ *                                    ("score": the tile adds the "write to me to perform it" note)
  *
  * Private notes are not in the repo: they live in the Firebase database under
  * `private/docs/<id>` (readable only by the admin account) and appear on the event page only

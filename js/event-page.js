@@ -29,7 +29,7 @@ import {
 import { renderPhotoWall } from "./photo-wall.js";
 
 const SDK = "10.12.2";
-/** Every PDF on an event page is treated as a score and gets this note (scoreTile). */
+/** A file block tagged `"score": true` gets this contact note (scoreTile). */
 const SCORE_CONTACT = "nemecxpetr@gmail.com";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -269,7 +269,7 @@ function linkTile(url, label, note, kind = "link") {
 }
 
 /**
- * A PDF (usually a score): the download link plus a standing note with a mail link. Not one big
+ * A file tagged as a score: the download link plus a standing note with a mail link. Not one big
  * <a> like linkTile, because the mail link can't sit inside another link.
  */
 function scoreTile(url, label, note, title) {
@@ -496,7 +496,7 @@ function renderBlocks(container, id, docs, title, head, extraBlocks = []) {
     else if (block.kind === "file" && clean(block.src)) {
       const label = clean(block.label) || clean(block.src).split("/").pop();
       const url = resolveSrc(id, block.src);
-      node = /\.pdf$/i.test(clean(block.src))
+      node = block.score === true
         ? scoreTile(url, label, block.caption, title)
         : linkTile(url, label, block.caption, "file");
     }

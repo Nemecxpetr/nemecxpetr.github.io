@@ -4,7 +4,8 @@
     {
       "kind": "file",
       "src": "becoming-fishbird.pdf",
-      "label": "becoming fishbird"
+      "label": "becoming fishbird",
+      "score": true
     }
   ]
 }

@@ -1005,7 +1005,8 @@
           <label>text</label><textarea data-k="text">${esc(b.text || "")}</textarea>
           <label class="check"><input type="checkbox" data-k="private" ${b.private ? "checked" : ""} /> private (only you see it; kept in the database, not on GitHub)</label>`;
       } else if (kind === "file") {
-        body = `${f("label", "label")}${f("caption", "note")}${/\.pdf$/i.test(b.src || "") ? '<div class="hint">A PDF shows as a score, with the "write to nemecxpetr@gmail.com …" note added automatically.</div>' : ""}`;
+        body = `${f("label", "label")}${f("caption", "note")}
+          <label class="check"><input type="checkbox" data-k="score" ${b.score ? "checked" : ""} /> score (adds the note "please write to nemecxpetr@gmail.com if you want to perform or practise this piece …")</label>`;
       } else if (kind === "sound") {
         body = `${b._audio ? `<audio class="sound-preview" controls preload="none" src="${esc(b._audio)}"></audio>` : ""}${f("label", "name on the tile (empty = file name)")}${f("caption", "note")}`;
       }
@@ -1405,6 +1406,7 @@
           if (h > 0) b.height = Math.round(h);
         }
         if (kind === "note" && get("private")) b.private = true;
+        if (kind === "file" && get("score")) b.score = true;
         return { div, b };
       });
     }

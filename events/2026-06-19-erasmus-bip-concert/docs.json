@@ -30,7 +30,8 @@
       "kind": "file",
       "src": "silent-runners-score.pdf",
       "label": "silent runners_score",
-      "caption": "Full score"
+      "caption": "Full score",
+      "score": true
     }
   ]
 }

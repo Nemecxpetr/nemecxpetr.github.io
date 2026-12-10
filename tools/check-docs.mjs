@@ -113,6 +113,7 @@ for (const id of folders) {
     if ((b.kind === "video" || b.kind === "audio" || b.kind === "link") && !b.url) err(`${where}: no "url"`);
     if (b.kind === "embed" && !b.src) err(`${where}: no "src"`);
     if (b.kind === "note" && !b.text) warn(`${where}: empty note`);
+    if ("score" in b && (b.kind !== "file" || b.score !== true)) err(`${where}: "score" belongs on a file block, as true`);
   });
   for (const name of files) {
     if (AUDIO_RE.test(name) && !sounds.has(name)) err(`events/${id}/${name}: audio files belong in the repo only as "sound" blocks`);
