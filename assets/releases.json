@@ -1023,6 +1023,7 @@
   },
   {
     "id": "2025-04-23-kra-jina",
+    "docs": true,
     "date": "2025-04-23",
     "dateEnd": null,
     "title": "krą_~jina",
@@ -1042,6 +1043,7 @@
         "role": "performer, poet"
       }
     ],
+    "abstract": "An audio play built from field recordings of Brno and Prague, in which poetry, sound and visuals join into a score shaped live, with the spoken word processed in real time. Its subject is the construction site: a temporary entity that disrupts and reshapes the city around it.",
     "context": "Student works concert.",
     "links": {
       "primary": null,
