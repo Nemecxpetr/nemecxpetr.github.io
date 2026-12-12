@@ -7,7 +7,7 @@
     "title": "samou zimou ani nevidím",
     "event": "Le Placard Brno Headphone Festival",
     "type": "performance",
-    "format": "live set",
+    "format": "mixed set",
     "artistRoles": ["composer", "live-electronics", "performer", "improviser"],
     "venue": "Rello",
     "city": "Brno",
@@ -19,9 +19,16 @@
         "url": "https://fb.me/e/7NSd0vwLc",
         "platform": "facebook"
       },
-      "secondary": []
+      "secondary": [
+        {
+          "label": "Festival web",
+          "url": "https://bhf.klangundkrach.org/info.php",
+          "platform": "website"
+        }
+      ]
     },
-    "firebaseId": "-P7Hu-XPIojo6xzEx-Yt"
+    "firebaseId": "-P7Hu-XPIojo6xzEx-Yt",
+    "cv": true
   },
   { "id": "2026-12-09-zabki", "docs": true,
     "date": "2026-12-09",
