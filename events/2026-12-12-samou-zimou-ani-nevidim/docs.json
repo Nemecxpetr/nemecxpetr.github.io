@@ -3,9 +3,17 @@
   "blocks": [
     {
       "kind": "photo",
-      "src": "041-r1-40.webp",
-      "w": 1600,
-      "h": 1081
+      "src": "img-20261212-173624-857.webp",
+      "w": 900,
+      "h": 1600,
+      "credit": "@agata.kertesz"
+    },
+    {
+      "kind": "photo",
+      "src": "screenshot-20261212-145550-opera-touch.webp",
+      "w": 1080,
+      "h": 663,
+      "caption": "logo"
     }
   ]
 }
