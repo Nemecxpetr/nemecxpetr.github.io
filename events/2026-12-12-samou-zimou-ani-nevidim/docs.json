@@ -16,9 +16,9 @@
       "caption": "logo"
     },
     {
-      "kind": "link",
+      "kind": "video",
       "url": "https://www.youtube.com/embed/iOHa_7MlU8w?si=Bqud9PS3rVPt_xns",
-      "label": "live stream"
+      "caption": "live stream"
     }
   ]
 }
