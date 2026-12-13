@@ -19,6 +19,13 @@
       "kind": "video",
       "url": "https://www.youtube.com/embed/iOHa_7MlU8w?si=Bqud9PS3rVPt_xns",
       "caption": "live stream"
+    },
+    {
+      "kind": "photo",
+      "src": "messenger-creation-8db34342-7f38-46d3-bf.webp",
+      "w": 1600,
+      "h": 720,
+      "caption": "stream snapshot"
     }
   ]
 }
