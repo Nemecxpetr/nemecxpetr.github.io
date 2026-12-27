@@ -330,6 +330,9 @@ body.fx-click-hint .wrap {
   align-items: center;
 }
 
+/* the home page's "Portfolio PDF" (js/portfolio-page.js): shown once there is a portfolio */
+[data-portfolio-print][hidden] { display: none !important; }
+
 .section[hidden] {
   display: none !important;
 }

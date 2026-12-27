@@ -3,7 +3,8 @@
  * admin/releases.html; see js/portfolio-doc.js).
  *   index.html   <nav data-portfolio-tiles>    one tile per work (title, medium, year), opening
  *                                              its documentation page (event.html)
- *                <button data-portfolio-print> prints all of them as one document (Portfolio PDF)
+ *                <a data-portfolio-print>      "Portfolio PDF": event.html?portfolio, their documentation
+ *                                              pages printed one after another (js/event-page.js)
  *   portfolio.html                            no page any more: old links (#work-<key>) go on to
  *                                              that work's documentation, the rest to the home page
  */
@@ -12,7 +13,6 @@ import { fetchAllReleases } from "./releases-source.js";
 import {
   esc, loadUnits, portfolioUnits, unitKey, unitMedium, unitPage, unitTitle, unitYears
 } from "./portfolio-doc.js";
-import { portfolioPrintHtml } from "./portfolio-print.js";
 
 /** Anchors of the old hand-written portfolio.html that differ from the generated ones. */
 const OLD_ANCHORS = { "work-becoming-birdfish": "work-becoming-fish-bird" };
@@ -28,24 +28,6 @@ function tileHtml(u) {
         </a>`;
 }
 
-/** The printable portfolio, ready in the page; only the button prints it (Ctrl+P prints the page). */
-async function initPrint(loaded, button) {
-  const doc = document.createElement("article");
-  doc.id = "event-print";
-  doc.innerHTML = await portfolioPrintHtml(loaded, { base: "" });
-  document.body.append(doc);
-  // css/portfolio-print.css: with .pf-on, printing prints only the document
-  const on = (yes) => [document.documentElement, document.body].forEach((el) => el.classList.toggle("pf-on", yes));
-  button.hidden = false;
-  button.addEventListener("click", () => {
-    const title = document.title;
-    document.title = "Petr Němec — Portfolio"; // the PDF's suggested file name
-    on(true);
-    addEventListener("afterprint", () => { on(false); document.title = title; }, { once: true });
-    window.print();
-  });
-}
-
 async function home(tiles, button) {
   let units = [];
   try {
@@ -54,11 +36,11 @@ async function home(tiles, button) {
     console.warn("portfolio: releases unavailable", error);
   }
   if (!units.length) return;
+  if (button) button.hidden = false;
   if (tiles) tiles.innerHTML = units.map(tileHtml).join("");
-  // then the documentation: a piece's title (the tiles are drawn again with it) and the PDF
+  // then a piece's title from its documentation (the tiles are drawn again with it)
   const loaded = await loadUnits(units, { base: "" });
   if (tiles) tiles.innerHTML = loaded.map(tileHtml).join("");
-  if (button) initPrint(loaded, button);
 }
 
 /** portfolio.html: on to the work's documentation, or to the portfolio on the home page. */

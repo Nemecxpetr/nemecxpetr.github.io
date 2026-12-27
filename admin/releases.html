@@ -6,7 +6,6 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>releases admin</title>
   <link rel="icon" type="image/png" href="../favicon_1.png" />
-  <link rel="stylesheet" href="../css/portfolio-print.css" />
   <style>
     :root {
       color-scheme: light dark;
@@ -159,10 +158,6 @@
     .star { flex: none; font: inherit; font-size: 22px; line-height: 1; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
     .star[aria-pressed="true"] { color: #d4a000; }
     .list li.in-portfolio { background: var(--card); box-shadow: inset 3px 0 0 #d4a000; }
-    #pf-view { position: fixed; inset: 0; z-index: 50; overflow: auto; background: #e8e8e8; }
-    .pf-tools { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--hairline); }
-    .pf-tools .hint { margin: 0; }
-    /* the document itself: css/portfolio-print.css */
   </style>
 </head>
 <body>
@@ -363,16 +358,6 @@
   <datalist id="dl-work"></datalist>
   <datalist id="dl-link-label"><option value="Event"></option><option value="Listen"></option><option value="Video"></option><option value="Documentation"></option><option value="Portfolio"></option><option value="Recording"></option><option value="Buy"></option><option value="Map"></option><option value="Festival web"></option></datalist>
 
-  <!-- portfolio: the ticked entries of "documentation", as one printable document (print → save as PDF) -->
-  <div id="pf-view" class="hidden">
-    <div class="pf-tools">
-      <button type="button" class="primary" id="pf-print">print / save as PDF</button>
-      <button type="button" class="small" id="pf-close">close</button>
-      <span class="hint">The heading can be edited here (it is also the PDF's file name). In the print dialog choose "Save as PDF".</span>
-    </div>
-    <article id="event-print"></article>
-  </div>
-
   <script type="module">
     import { FIREBASE_CONFIG, ADMIN_UID } from "../js/firebase-config.js";
     import { fetchStaticReleases, normalizeRemoteRelease, REMOTE_RELEASES_PATH } from "../js/releases-source.js";
@@ -380,8 +365,7 @@
       mergeIntoReleasesText, firebaseIdsInText, setDocsFlagInText,
       findEntryInText, replaceEntryInText, orderLike, sameEntry, setFlagInText
     } from "../js/releases-merge.js";
-    import { portfolioUnits, loadUnits } from "../js/portfolio-doc.js";
-    import { portfolioPrintHtml } from "../js/portfolio-print.js";
+    import { portfolioUnits } from "../js/portfolio-doc.js";
     import {
       ADMIN_BROWSER_FLAG, DOCS_FILE, EVENTS_DIR, PRIVATE_DOCS_PATH, WORKS_DIR,
       SOUND_FILE_RE, isValidReleaseId, makeReleaseId, normalizeDocs, normalizeWork, playerFromUrl, slugify,
@@ -1055,13 +1039,11 @@
     // -------------------------------------------------------------- portfolio
     // ☆ in the documentation list = "portfolio": true in releases.json: the home page tiles, its
     // Portfolio PDF and this page's PDF all show those entries (js/portfolio-doc.js). Stars change
-    // here first; "save selection" commits them in one commit. The PDF shows the stars as they
-    // are now (saved or not), as a preview; printing it prints only that document.
-    const HEADING_KEY = "releasesAdmin.portfolioTitle";
+    // here first; "save selection" commits them in one commit. The PDF (event.html?portfolio, see
+    // js/event-page.js) shows the stars as they are now, saved or not.
     const picked = new Set();      // ☆ now
     let pickedSaved = new Set();   // ☆ in releases.json
     let onlyPicked = false;
-    let pfRun = 0;
 
     function initPicked() {
       pickedSaved = new Set(staticItems.filter((i) => i && i.portfolio === true).map((i) => i.id));
@@ -1129,56 +1111,12 @@
       }
     };
 
-    async function pfPrivateNotes(key) {
-      const raw = (await dbApi.get(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${key}`))).val();
-      return raw && raw.notes ? (Array.isArray(raw.notes) ? raw.notes : Object.values(raw.notes)).filter(Boolean) : [];
-    }
-
-    function pfHeading() {
-      try { return localStorage.getItem(HEADING_KEY) || "Portfolio"; } catch { return "Portfolio"; }
-    }
-
-    async function openPortfolio() {
-      const units = portfolioUnits(staticItems, (i) => picked.has(i.id));
-      if (!units.length) return;
-      const withPrivate = $("pf-private").checked;
-      const run = (pfRun += 1);
-      const doc = $("event-print");
-      doc.innerHTML = `<p>loading ${picked.size} ${picked.size === 1 ? "entry" : "entries"}…</p>`;
-      document.documentElement.classList.add("pf-on");
-      document.body.classList.add("pf-on");
-      $("pf-view").classList.remove("hidden");
-      $("pf-view").scrollTop = 0;
-      $("pf-print").disabled = true;
-      const loaded = await loadUnits(units, { base: "../", privateNotes: withPrivate ? pfPrivateNotes : null });
-      if (run !== pfRun) return; // closed or opened again meanwhile
-      const html = await portfolioPrintHtml(loaded, { title: pfHeading(), editableTitle: true, includePrivate: withPrivate, base: "../" });
-      if (run !== pfRun) return;
-      doc.innerHTML = html;
-      $("pf-print").disabled = false;
-    }
-
-    function closePortfolio() {
-      pfRun += 1;
-      const h = $("event-print").querySelector(".ep-cover h1");
-      if (h) { try { localStorage.setItem(HEADING_KEY, h.textContent.trim()); } catch { /* private mode */ } }
-      $("pf-view").classList.add("hidden");
-      document.documentElement.classList.remove("pf-on");
-      document.body.classList.remove("pf-on");
-      $("event-print").innerHTML = "";
-    }
-
-    $("pf-open").onclick = openPortfolio;
-    $("pf-close").onclick = closePortfolio;
-    addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !$("pf-view").classList.contains("hidden")) closePortfolio();
-    });
-    $("pf-print").onclick = () => {
-      const h = $("event-print").querySelector(".ep-cover h1");
-      const before = document.title;
-      document.title = `Petr Němec — ${(h ? h.textContent.trim() : "") || "Portfolio"}`; // the PDF's suggested file name
-      addEventListener("afterprint", () => { document.title = before; }, { once: true });
-      window.print();
+    // their documentation pages printed one after another, in a new tab; private notes only in
+    // this browser while signed in (event.html loads them as it does on the documentation pages)
+    $("pf-open").onclick = () => {
+      if (!picked.size) return;
+      const ids = [...picked].filter((id) => staticItems.some((i) => i && i.id === id)).join(",");
+      open(`../event.html?portfolio=${ids}${$("pf-private").checked ? "&private" : ""}`, "_blank", "noopener");
     };
 
     async function ghApi(token, method, path, body) {

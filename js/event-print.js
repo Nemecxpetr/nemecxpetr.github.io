@@ -1,6 +1,6 @@
 /**
  * The printed version of event.html: the same entry as a text document (css/event-page-print.css).
- * The portfolio PDF (js/portfolio-print.js) is made of these documents too, styled by css/portfolio-print.css.
+ * The portfolio PDF (event.html?portfolio) is these documents one after another.
  *
  * On screen the page is a shuffled wall of tiles; on paper it reads from top to bottom:
  *   title and facts, the abstract, the longer text, the piece (for a performance of a piece),
@@ -70,17 +70,14 @@ function publicUrl(url) {
  * data: { title, subtitles: [], facts: [[name, value]], context, id,
  *         parts: [{ folder, abstract, blocks, intro }],      this performance, then the piece
  *         piece: null | { title, performances: ["24 Nov 2026 | …"] } }
- * For the portfolio (js/portfolio-print.js) also:
- *   lead: { src, caption, href }   an image right under the title (a photo, or a video still)
- *   a block's own `folder`         (a piece's performances, each with its own folder)
- *   includePrivate: true           private notes too, labelled; only the signed-in admin page asks.
- *                                  event.html never passes it: the documentation page doesn't print them.
+ * includePrivate: true  private notes too, labelled "(private)": only the portfolio PDF with
+ *   &private, in the signed-in admin's browser (event-page.js); a documentation page never prints them.
  */
 export function printDocumentHtml(data) {
   const [own, piece] = data.parts;
   const all = data.parts.flatMap((part) => part.blocks
     .filter((b) => !b.private || data.includePrivate === true)
-    .map((b) => ({ ...b, folder: b.folder || part.folder })));
+    .map((b) => ({ ...b, folder: part.folder })));
   const notes = all.filter((b) => b.kind === "note" && clean(b.text));
   const references = notes.filter(isReferences);
   const out = [];
@@ -88,11 +85,6 @@ export function printDocumentHtml(data) {
   out.push(`<header><p class="ep-author">Petr Němec</p><h1>${esc(data.title)}</h1>${
     data.subtitles.map((s) => `<p class="ep-subtitle">${esc(s)}</p>`).join("")}<dl>${
     data.facts.filter(([, value]) => value).map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></header>`);
-  if (data.lead && data.lead.src) {
-    const { src, caption, href } = data.lead;
-    const cap = clean(caption) ? `<figcaption>${href ? `<a href="${esc(href)}">${esc(caption)}</a>` : esc(caption)}</figcaption>` : "";
-    out.push(`<figure class="ep-lead"><img src="${esc(src)}" alt="">${cap}</figure>`);
-  }
 
   out.push(prose(own.abstract, "ep-lede"), prose(own.intro), prose(data.context, "ep-context"));
   if (piece) {

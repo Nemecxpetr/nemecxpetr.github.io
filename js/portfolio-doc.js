@@ -3,8 +3,8 @@
  * admin/releases.html). Shared by
  *   - index.html: the portfolio tiles (title, `medium`, year), each opening the work's
  *     documentation page, and "Portfolio PDF";
- *   - admin/releases.html: the portfolio PDF, optionally with private notes
- *     (both PDFs: js/portfolio-print.js).
+ *   - admin/releases.html: the ☆ count and its portfolio PDF;
+ *   - event.html?portfolio (js/event-page.js): the PDF itself, which units to print.
  * Performances of one piece (`"work": "<slug>"`) are one work: the piece, with its works/<slug>/
  * documentation and the picked performances under it.
  */

@@ -17,6 +17,12 @@
  * "this performance" (all of the above) and "<piece> — the piece": works/<slug>/docs.json, shared
  * by every performance, with a tile listing the performances.
  * Printed, the page is a text document in a fixed order instead of the wall: event-print.js.
+ *
+ * event.html?portfolio: the portfolio PDF. The documentation pages of the portfolio's works
+ * (`"portfolio": true`, ☆ on admin/releases.html) as they print, one after another, each on a new
+ * page; a piece is printed from its newest picked performance. The print dialog opens by itself.
+ * ?portfolio=<id>,<id>…: those entries instead (the admin's current picks); &private: with the
+ * private notes, in the signed-in admin's browser only (the documentation page never prints them).
  */
 
 import { fetchAllReleases } from "./releases-source.js";
@@ -37,7 +43,8 @@ import {
   workPrivateKey
 } from "./release-docs.js";
 import { renderPhotoWall } from "./photo-wall.js";
-import { renderPrintDocument } from "./event-print.js";
+import { printDocumentHtml, renderPrintDocument } from "./event-print.js";
+import { portfolioUnits } from "./portfolio-doc.js";
 
 const SDK = "10.12.2";
 /** A file block tagged `"score": true` gets this contact note (scoreTile). */
@@ -650,16 +657,31 @@ async function loadPiece(slug, items) {
   return { slug, docs, performances, title: docs.title || slug.replace(/-/g, " ") };
 }
 
+/** events/<id>/docs.json of an entry with `"docs": true`. */
+async function loadDocs(item, id) {
+  let docs = { layout: "flow", intro: "", blocks: [] };
+  if (hasDocs(item)) {
+    try {
+      const resp = await fetch(eventFolder(id) + DOCS_FILE, { cache: "no-cache" });
+      if (resp.ok) docs = normalizeDocs(await resp.json());
+    } catch (error) {
+      console.warn("event: docs.json unavailable", error);
+    }
+  }
+  return docs;
+}
+
 // ------------------------------------------------------------------ the printed document
 
-function renderPrint(item, id, docs, fromRelease, piece) {
+/** What the page prints for an entry (js/event-print.js). */
+function printData(item, id, docs, fromRelease, piece) {
   const title = clean(item.title) || clean(item.event) || "Untitled";
   const isOther = (text) => text && text.toLowerCase() !== title.toLowerCase();
   const alt = [item.titleEn, item.titleCs, item.titleSecondary, item.titleAlt].map(clean).find(isOther);
   const roles = (Array.isArray(item.artistRoles) ? item.artistRoles : [])
     .map((r) => clean(r).replace(/-/g, " "))
     .filter((r) => r && r !== "release artist" && r !== "maker");
-  renderPrintDocument({
+  return {
     id,
     title,
     subtitles: alt ? [alt] : [],
@@ -677,7 +699,79 @@ function renderPrint(item, id, docs, fromRelease, piece) {
       ...(piece ? [{ folder: `${WORKS_DIR}/${piece.slug}`, ...piece.docs }] : [])
     ],
     piece: piece ? { title: piece.title, performances: piece.performances.map((p) => performanceLine(p).replace(" | ", ", ")) } : null
-  });
+  };
+}
+
+function renderPrint(item, id, docs, fromRelease, piece) {
+  renderPrintDocument(printData(item, id, docs, fromRelease, piece));
+}
+
+// ------------------------------------------------------------------ the portfolio
+
+async function renderPortfolio(params) {
+  const title = "Petr Němec — Portfolio"; // also the PDF's suggested file name
+  document.title = title;
+  document.getElementById("event-title").textContent = "Portfolio";
+  let items = [];
+  try {
+    items = await fetchAllReleases();
+  } catch (error) {
+    console.warn("portfolio: releases unavailable", error);
+  }
+  const asked = clean(params.get("portfolio")).split(",").map(clean).filter(isValidReleaseId);
+  const isPicked = asked.length ? (i) => asked.includes(i.id) : (i) => i.portfolio === true && i.hidden !== true;
+  const units = portfolioUnits(items.filter((i) => i && isValidReleaseId(i.id)), isPicked);
+  if (!units.length) {
+    showStatus("No works in the portfolio.");
+    return;
+  }
+
+  // each work: what its documentation page prints (a piece: its newest picked performance's page)
+  const pieces = new Map();
+  const works = await Promise.all(units.map(async (u) => {
+    const item = u.kind === "work" ? u.performances[u.performances.length - 1].item : u.item;
+    const slug = workOf(item);
+    if (slug && !pieces.has(slug)) pieces.set(slug, loadPiece(slug, items));
+    const docs = await loadDocs(item, item.id);
+    return { item, docs, piece: slug ? await pieces.get(slug) : null, fromRelease: releaseBlocks(item, docs.blocks) };
+  }));
+
+  const withPrivate = params.has("private");
+  if (withPrivate) {
+    const keys = works.map((w) => [w.item.id, w.piece ? workPrivateKey(w.piece.slug) : ""]);
+    const notes = await loadPrivateNotes(keys.flat().filter(Boolean));
+    let k = 0;
+    for (const w of works) {
+      w.docs = withPrivateNotes(w.docs, notes[k++]);
+      if (w.piece) w.piece = { ...w.piece, docs: withPrivateNotes(w.piece.docs, notes[k++]) };
+    }
+  }
+
+  const doc = document.createElement("article");
+  doc.id = "event-print";
+  doc.innerHTML = works.map((w, n) => {
+    const data = { ...printData(w.item, w.item.id, w.docs, w.fromRelease, w.piece), includePrivate: withPrivate };
+    return `<div class="event-print-work"${n ? ' style="break-before: page"' : ""}>${printDocumentHtml(data)}</div>`;
+  }).join("");
+  document.body.appendChild(doc);
+  document.documentElement.classList.add("has-print-doc");
+
+  const status = document.getElementById("event-status");
+  status.hidden = false;
+  status.textContent = `${works.length} ${works.length === 1 ? "work" : "works"}, each as its documentation page prints. In the print dialog choose "Save as PDF". `;
+  const again = el("button", "event-print-again", "print again");
+  again.type = "button";
+  again.style.cssText = "font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;";
+  again.addEventListener("click", () => window.print());
+  status.appendChild(again);
+
+  // print once the photos are in (or after a while without them)
+  const images = [...doc.querySelectorAll("img")].filter((img) => !img.complete);
+  await Promise.race([
+    Promise.all(images.map((img) => new Promise((resolve) => { img.onload = img.onerror = resolve; }))),
+    new Promise((resolve) => setTimeout(resolve, 10000))
+  ]);
+  window.print();
 }
 
 // ------------------------------------------------------------------ page
@@ -705,7 +799,12 @@ document.querySelector("[data-back]")?.addEventListener("click", (event) => {
 async function init() {
   const container = document.getElementById("event-blocks");
   if (!container) return;
-  const id = clean(new URLSearchParams(location.search).get("e"));
+  const params = new URLSearchParams(location.search);
+  if (params.has("portfolio")) {
+    await renderPortfolio(params);
+    return;
+  }
+  const id = clean(params.get("e"));
   if (!isValidReleaseId(id)) {
     showStatus("No event given.");
     return;
@@ -727,15 +826,7 @@ async function init() {
   const about = textTile("about", clean(item.abstract));
   const title = clean(item.title) || clean(item.event) || "Event";
 
-  let docs = { layout: "flow", intro: "", blocks: [] };
-  if (hasDocs(item)) {
-    try {
-      const resp = await fetch(eventFolder(id) + DOCS_FILE, { cache: "no-cache" });
-      if (resp.ok) docs = normalizeDocs(await resp.json());
-    } catch (error) {
-      console.warn("event: docs.json unavailable", error);
-    }
-  }
+  const docs = await loadDocs(item, id);
   // pinned first, in reading order: info, the abstract ("about"), docs.json's longer text ("more")
   const head = [info, about, docs.intro ? textTile("more", docs.intro) : null].filter(Boolean);
   const fromRelease = releaseBlocks(item, docs.blocks);
