@@ -12,6 +12,7 @@ import { fetchAllReleases, STATIC_RELEASES_URL } from "./releases-source.js";
 import { hasPage, pageHref } from "./release-docs.js";
 
 const DEFAULT_RELEASES_URL = STATIC_RELEASES_URL;
+const UPCOMING_EMPTY_TEXT = "˚˖𓍢ִ໋❀ rest𓇢𓆸 rest˚r˖e𓍢ִ໋s❀t 𓇢rest𓆸";
 const RELEASE_FOCUS_CLASS = "release-focus-flash";
 const RELEASE_FOCUS_DURATION_MS = 1200;
 const RELEASE_MODE_PAST = "past";
@@ -1238,7 +1239,7 @@ async function loadReleases({
         yearRange: upcomingYearRange,
         tintRange: upcomingTintRange,
         invertTint: true,
-        emptyText: "No upcoming events yet.",
+        emptyText: UPCOMING_EMPTY_TEXT,
         cardHref: buildReleaseFocusHref,
         cardAriaLabel: (item) => {
           const label = cleanText(item.title) || cleanText(item.event) || cleanText(item.work) || "release";
@@ -1292,7 +1293,7 @@ async function loadReleases({
         yearRange: upcomingYearRange,
         tintRange: upcomingTintRange,
         invertTint: true,
-        emptyText: "No upcoming events yet."
+        emptyText: UPCOMING_EMPTY_TEXT
       });
     }
     if (allReleasesEl && !fullPastReleasesEl && !fullUpcomingReleasesEl) {
@@ -1314,7 +1315,7 @@ async function loadReleases({
     if (upcomingReleasesEl) {
       renderReleases(upcomingReleasesEl, [], {
         limit: 0,
-        emptyText: "No upcoming events yet."
+        emptyText: UPCOMING_EMPTY_TEXT
       });
     }
     if (latestReleasesEl) {
@@ -1337,7 +1338,7 @@ async function loadReleases({
     if (fullUpcomingReleasesEl) {
       renderReleases(fullUpcomingReleasesEl, [], {
         limit: 0,
-        emptyText: "No upcoming events yet."
+        emptyText: UPCOMING_EMPTY_TEXT
       });
     }
     if (allReleasesEl) {
