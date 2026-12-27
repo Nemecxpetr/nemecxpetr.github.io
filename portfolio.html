@@ -1,55 +1,19 @@
-﻿<!doctype html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-portfolio-forward>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="Portfolio — selected works by Petr Němec" />
-  <meta property="og:title" content="Petr Němec">
-  <meta property="og:description" content="Sound artist, composer and researcher">
-  <meta property="og:image" content="https://pjotrgerman.xyz/assets/preview.jpg">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://pjotrgerman.xyz/portfolio.html">
+  <meta name="robots" content="noindex" />
+  <!-- There is no portfolio page any more: the portfolio is on the home page (tiles + Portfolio PDF).
+       Old links (portfolio.html#work-<key>, e.g. in printed CVs) go on to that work's documentation
+       page, everything else to the home page (js/portfolio-page.js). -->
+  <noscript><meta http-equiv="refresh" content="0; url=index.html#portfolio" /></noscript>
   <title>Petr Němec — Portfolio</title>
-
   <link rel="icon" type="image/png" href="favicon_1.png" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/styles.css" />
-  <link rel="stylesheet" href="css/portfolio-doc.css" />
-</head>
-
-<body>
-  <div class="mask-layer" aria-hidden="true">
-    <img id="maskImg" class="mask-img" src="assets/background.jpg" alt="" decoding="async" />
-  </div>
-
-  <canvas id="fx" aria-hidden="true"></canvas>
-
-  <main class="wrap wrap-top">
-    <header class="hero hero-compact">
-      <div class="work-actions section-actions back-actions">
-        <a class="back-link" href="index.html">Back to home</a>
-      </div>
-      <h1>Petr Němec — Portfolio</h1>
-      <p class="tagline">Selected works. Every concert, performance and release is in <a href="dates.html">dates</a>.</p>
-      <div class="work-actions">
-        <button class="btn" type="button" data-portfolio-print hidden>Download PDF</button>
-      </div>
-    </header>
-
-    <!-- Built from assets/releases.json: the entries with "portfolio": true (☆ on admin/releases.html),
-         see js/portfolio-page.js. Each box links to the work's documentation page. -->
-    <section class="section" id="works" data-portfolio-works>
-      <h2 class="sr-only">Selected works</h2>
-      <p class="tagline">Loading…</p>
-      <noscript><p class="tagline">Every work is in <a href="dates.html">dates</a>.</p></noscript>
-    </section>
-
-    <footer class="footer">
-      <p>© <span id="year"></span> Petr Němec</p>
-    </footer>
-  </main>
-
-  <script type="module" src="js/main.js"></script>
+  <link rel="canonical" href="https://pjotrgerman.xyz/#portfolio" />
   <script type="module" src="js/portfolio-page.js"></script>
+</head>
+<body>
+  <p><a href="index.html#portfolio">Portfolio</a></p>
 </body>
 </html>

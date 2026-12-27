@@ -14,6 +14,7 @@
   <link rel="icon" type="image/png" href="favicon_1.png" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/portfolio-doc.css" />
 </head>
 
 <body>
@@ -147,10 +148,11 @@
 
     <section class="section" id="portfolio">
       <h2>Portfolio</h2>
-      <!-- filled by js/portfolio-page.js from the entries with "portfolio": true -->
+      <!-- filled by js/portfolio-page.js from the entries with "portfolio": true; each tile opens the
+           work's documentation page, the button prints them all (Portfolio PDF) -->
       <nav class="portfolio-tiles" aria-label="Selected works" data-portfolio-tiles></nav>
       <div class="work-actions section-actions">
-        <a class="btn" href="portfolio.html">View portfolio</a>
+        <button class="btn" type="button" data-portfolio-print hidden>Portfolio PDF</button>
       </div>
     </section>
 

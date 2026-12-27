@@ -19,7 +19,7 @@ const PORTFOLIO_PRINT_SOURCE_URL = "https://pjotrgerman.xyz/";
  * - `initBackgroundFx()` only acts if background canvas exists.
  * - `initPhotosGallery()` only acts if the photos stage exists on the page.
  *
- * This lets one shared entry point power `index.html`, `portfolio.html`, `dates.html`,
+ * This lets one shared entry point power `index.html`, `dates.html`,
  * `playground.html`, and `photos.html`.
  */
 

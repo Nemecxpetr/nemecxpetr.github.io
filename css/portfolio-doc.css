@@ -1,5 +1,5 @@
-/* The printable portfolio (js/portfolio-doc.js): the admin's preview and PDF, and portfolio.html's
-   "Download PDF". The page puts it in <div id="pf-view"><article id="pf-doc">; while body has
+/* The printable portfolio (js/portfolio-doc.js): the admin's preview and PDF, and the home page's
+   "Portfolio PDF". The page puts it in <div id="pf-view"><article id="pf-doc">; while body has
    .pf-on, printing prints only that. */
 #pf-doc {
   max-width: 210mm; margin: 16px auto; padding: 16mm; background: #fff; color: #111;
@@ -36,7 +36,7 @@
 #pf-doc figcaption { font-size: 8.5pt; color: #666; margin-top: 1mm; }
 #pf-doc .pf-error { color: #b3261e; }
 
-/* portfolio.html: the document exists only for printing */
+/* the home page: the document exists only for printing */
 .pf-print-only { display: none; }
 
 @page { margin: 14mm; }
@@ -48,3 +48,6 @@
   body.pf-on #pf-doc { max-width: none; margin: 0; padding: 0; box-shadow: none; }
   #pf-doc a { color: inherit; }
 }
+
+/* the home page's "Portfolio PDF" stays hidden until the document is ready (.btn would show it) */
+[data-portfolio-print][hidden] { display: none !important; }

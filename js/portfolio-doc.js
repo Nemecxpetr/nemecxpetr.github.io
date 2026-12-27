@@ -1,8 +1,8 @@
 /**
  * The portfolio: entries of assets/releases.json with `"portfolio": true` (picked with ☆ on
  * admin/releases.html). Shared by
- *   - portfolio.html: one box per work, linking to its documentation page, and "Download PDF";
- *   - index.html: the portfolio tiles (title, `medium`, year);
+ *   - index.html: the portfolio tiles (title, `medium`, year), each opening the work's
+ *     documentation page, and "Portfolio PDF";
  *   - admin/releases.html: the portfolio PDF, optionally with private notes.
  * Performances of one piece (`"work": "<slug>"`) are one work: the piece, with its works/<slug>/
  * documentation and the picked performances under it.

@@ -201,7 +201,7 @@
     <ul id="remote-list" class="list"></ul>
 
     <h2>documentation</h2>
-    <p class="hint"><b>☆</b>: in the portfolio (portfolio.html, the home page tiles and the portfolio PDF); "save selection" commits it. <b>edit info</b>: the abstract (the short annotation), title, place, links, CV. <b>document</b> / <b>edit docs</b>: photos, video/audio links, notes and files for an entry of releases.json (entries added above need merging first). Saving commits to GitHub with the token above; private notes go to the database only.</p>
+    <p class="hint"><b>☆</b>: in the portfolio (the home page tiles and the portfolio PDF); "save selection" commits it. <b>edit info</b>: the abstract (the short annotation), title, place, links, CV. <b>document</b> / <b>edit docs</b>: photos, video/audio links, notes and files for an entry of releases.json (entries added above need merging first). Saving commits to GitHub with the token above; private notes go to the database only.</p>
     <input type="text" id="docs-filter" placeholder="filter by title, place, year…" />
     <div class="printbar">
       <span class="pf-count" id="pf-count">portfolio: 0 works</span>
@@ -1054,8 +1054,8 @@
     });
 
     // -------------------------------------------------------------- portfolio
-    // ☆ in the documentation list = "portfolio": true in releases.json: portfolio.html, the home
-    // page tiles and this page's PDF all show those entries (js/portfolio-doc.js). Stars change
+    // ☆ in the documentation list = "portfolio": true in releases.json: the home page tiles, its
+    // Portfolio PDF and this page's PDF all show those entries (js/portfolio-doc.js). Stars change
     // here first; "save selection" commits them in one commit. The PDF shows the stars as they
     // are now (saved or not), as a preview; printing it prints only that document.
     const HEADING_KEY = "releasesAdmin.portfolioHeading";
