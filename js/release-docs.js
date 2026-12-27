@@ -115,7 +115,8 @@ export function workPrivateKey(slug) {
 
 function parseUrl(url) {
   try {
-    return new URL(String(url || "").trim());
+    // "&amp;" from pasted embed code would hide the parameters after it (e.g. a video's start)
+    return new URL(String(url || "").trim().replace(/&amp;/gi, "&"));
   } catch {
     return null;
   }
