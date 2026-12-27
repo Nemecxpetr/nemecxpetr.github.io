@@ -2,17 +2,19 @@
  * Releases module
  * - Loads `assets/releases.json` + entries added on admin/releases.html (see releases-source.js)
  * - Renders "upcoming", "past dates" and "latest stream" blocks on the home page, and the
- *   full list on dates.html (with each entry's player, if it has an `embed`)
+ *   full list on dates.html (with each entry's player: its `embed`, or else its video if it
+ *   has exactly one, in its links or documentation; see withAutoEmbed)
  * - Computes a consistent side-column width based on longest link word
  * - Past entries: the whole card opens the entry's own page, event.html?e=<id> (see
  *   release-docs.js; clicks on the card's own links and players still do their own thing)
  */
 
 import { fetchAllReleases, STATIC_RELEASES_URL } from "./releases-source.js";
-import { hasPage, pageHref } from "./release-docs.js";
+import { DOCS_FILE, eventFolder, hasDocs, hasPage, normalizeDocs, pageHref, playerFromUrl } from "./release-docs.js";
 
 const DEFAULT_RELEASES_URL = STATIC_RELEASES_URL;
 const UPCOMING_EMPTY_TEXT = "˚˖𓍢ִ໋❀ rest𓇢𓆸 rest˚r˖e𓍢ִ໋s❀t 𓇢rest𓆸";
+const DOCS_TIMEOUT_MS = 4000;
 const RELEASE_FOCUS_CLASS = "release-focus-flash";
 const RELEASE_FOCUS_DURATION_MS = 1200;
 const RELEASE_MODE_PAST = "past";
@@ -795,16 +797,73 @@ function isReleaseItem(item) {
   );
 }
 
-/** "Latest stream": the newest past entry that has something to play (an `embed`): a release,
- *  a concert recording, a stream. Falls back to the newest release without a player. */
-function getLatestStreamItem(items, todayUtcDateValue) {
-  const isPast = (item) => {
+/** "Latest stream": the newest past entry that has something to play (an `embed`, or a single
+ *  video; see withAutoEmbed). Falls back to the newest release without a player.
+ *  Goes from the newest entry back, so only the documentation it needs is loaded. */
+async function getLatestStreamItem(items, todayUtcDateValue) {
+  const past = items.filter((item) => {
     const dateValue = getReleaseBoundaryDateValue(item);
     return dateValue > 0 && dateValue <= todayUtcDateValue;
-  };
-  return items.find((item) => isPast(item) && normalizeReleaseEmbed(item.embed))
-    || items.find((item) => isPast(item) && isReleaseItem(item))
-    || null;
+  });
+  for (const item of past) {
+    const resolved = await withAutoEmbed(item);
+    if (normalizeReleaseEmbed(resolved.embed)) {
+      return resolved;
+    }
+  }
+  return past.find((item) => isReleaseItem(item)) || null;
+}
+
+/** The blocks of an entry's documentation; [] if it has none or it can't be loaded in time. */
+async function fetchDocsBlocks(item) {
+  if (!hasDocs(item)) {
+    return [];
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DOCS_TIMEOUT_MS);
+  try {
+    const resp = await fetch(`${eventFolder(item.id)}${DOCS_FILE}`, { cache: "no-cache", signal: controller.signal });
+    return resp.ok ? normalizeDocs(await resp.json()).blocks : [];
+  } catch (error) {
+    console.warn(`releases: documentation of ${item.id} unavailable`, error);
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * An entry without an `embed` of its own gets one if it has exactly one video, counting both its
+ * documentation and its links (the same video in several places counts once; a start time is
+ * kept). With more videos there is no telling which to show, so it gets none.
+ */
+async function withAutoEmbed(item) {
+  if (normalizeReleaseEmbed(item.embed)) {
+    return item;
+  }
+  const blocks = await fetchDocsBlocks(item);
+  const links = item.links && typeof item.links === "object" && !Array.isArray(item.links)
+    ? [item.links.primary, ...(Array.isArray(item.links.secondary) ? item.links.secondary : [])]
+    : Array.isArray(item.links) ? item.links : [];
+  const players = [
+    ...blocks
+      .filter((block) => block.kind === "video" || block.kind === "embed")
+      .map((block) => playerFromUrl(block.kind === "embed" ? block.src : block.url, block.start)),
+    ...links.map((link) => playerFromUrl(link && link.url))
+  ].filter((player) => player && (player.video === true || player.type === "video"));
+
+  const videos = new Map(); // address without the start time -> player
+  for (const player of players) {
+    const key = player.src.replace(/\?start=\d+$/, "");
+    if (!videos.has(key) || videos.get(key).src === key) {
+      videos.set(key, player);
+    }
+  }
+  const [only] = videos.values();
+  // a plain video file (.mp4) has no player page to embed
+  return videos.size === 1 && only.type === "iframe"
+    ? { ...item, embed: { type: "video", src: only.src } }
+    : item;
 }
 
 function normalizeReleaseEmbed(embed) {
@@ -1202,7 +1261,10 @@ async function loadReleases({
       return;
     }
 
-    const indexed = items.map((item, index) => ({
+    // the full lists show every entry's player; the home page needs only the latest stream's
+    const showsPlayers = Boolean(allReleasesEl || fullPastReleasesEl || fullUpcomingReleasesEl);
+    const entries = showsPlayers ? await Promise.all(items.map(withAutoEmbed)) : items;
+    const indexed = entries.map((item, index) => ({
       ...item,
       _index: index,
       releaseKey: item.id || item.releaseKey || String(index)
@@ -1220,7 +1282,6 @@ async function loadReleases({
       });
     const latest = indexed.filter((item) => getReleaseTemporalMode(item, todayUtc) === RELEASE_MODE_PAST);
     const past = latest;
-    const latestStreamItem = getLatestStreamItem(indexed, todayUtc);
 
     const yearRange = getYearRange(indexed);
     const tintRange = getTintRange(indexed);
@@ -1269,7 +1330,9 @@ async function loadReleases({
       ensureLatestReleasesPrintLifecycle();
     }
     if (latestReleasePlayerEl) {
-      renderLatestReleasePlayer(latestReleasePlayerEl, latestStreamItem);
+      getLatestStreamItem(indexed, todayUtc)
+        .then((item) => renderLatestReleasePlayer(latestReleasePlayerEl, item))
+        .catch((error) => console.error("releases: latest stream unavailable", error));
     }
     if (fullPastReleasesEl) {
       renderReleases(fullPastReleasesEl, past, {
