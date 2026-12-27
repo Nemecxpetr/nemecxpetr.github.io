@@ -11,9 +11,9 @@
 
 import { fetchAllReleases, STATIC_RELEASES_URL } from "./releases-source.js";
 import { DOCS_FILE, eventFolder, hasDocs, hasPage, normalizeDocs, pageHref, playerFromUrl } from "./release-docs.js";
+import { fillWithRest } from "./rest-text.js";
 
 const DEFAULT_RELEASES_URL = STATIC_RELEASES_URL;
-const UPCOMING_EMPTY_TEXT = "˚˖𓍢ִ໋❀ rest𓇢𓆸 rest˚r˖e𓍢ִ໋s❀t 𓇢rest𓆸";
 const DOCS_TIMEOUT_MS = 4000;
 const RELEASE_FOCUS_CLASS = "release-focus-flash";
 const RELEASE_FOCUS_DURATION_MS = 1200;
@@ -778,8 +778,12 @@ function renderReleases(target, items, options) {
   if (!count) {
     const empty = document.createElement("p");
     empty.className = "work-desc";
-    empty.textContent = cleanText(options && options.emptyText) || "No releases yet.";
     target.appendChild(empty);
+    if (options && typeof options.fillEmpty === "function") {
+      options.fillEmpty(empty); // measures the column, so it has to be on the page already
+    } else {
+      empty.textContent = cleanText(options && options.emptyText) || "No releases yet.";
+    }
   }
 }
 
@@ -1300,7 +1304,7 @@ async function loadReleases({
         yearRange: upcomingYearRange,
         tintRange: upcomingTintRange,
         invertTint: true,
-        emptyText: UPCOMING_EMPTY_TEXT,
+        fillEmpty: fillWithRest,
         cardHref: buildReleaseFocusHref,
         cardAriaLabel: (item) => {
           const label = cleanText(item.title) || cleanText(item.event) || cleanText(item.work) || "release";
@@ -1356,7 +1360,7 @@ async function loadReleases({
         yearRange: upcomingYearRange,
         tintRange: upcomingTintRange,
         invertTint: true,
-        emptyText: UPCOMING_EMPTY_TEXT
+        fillEmpty: fillWithRest
       });
     }
     if (allReleasesEl && !fullPastReleasesEl && !fullUpcomingReleasesEl) {
@@ -1378,7 +1382,7 @@ async function loadReleases({
     if (upcomingReleasesEl) {
       renderReleases(upcomingReleasesEl, [], {
         limit: 0,
-        emptyText: UPCOMING_EMPTY_TEXT
+        fillEmpty: fillWithRest
       });
     }
     if (latestReleasesEl) {
@@ -1401,7 +1405,7 @@ async function loadReleases({
     if (fullUpcomingReleasesEl) {
       renderReleases(fullUpcomingReleasesEl, [], {
         limit: 0,
-        emptyText: UPCOMING_EMPTY_TEXT
+        fillEmpty: fillWithRest
       });
     }
     if (allReleasesEl) {
