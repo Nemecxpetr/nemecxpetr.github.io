@@ -6,13 +6,13 @@
  * using the same rule as the portfolio print: only items with `"cv": true`.
  * To add or remove something from the CV, flip that flag in releases.json
  * (or tick "CV" on admin/releases.html for entries added there).
- * Every past work links to its own page (event.html?e=<id>), which gathers its description,
+ * Every past work links to its own page (/events/<id>/), which gathers its description,
  * links, recordings and photos; an upcoming one links to the event's own link.
  */
 
 import { escapeHtml, initBackLink, initPdfButton } from "./press-page.js";
 import { fetchAllReleases } from "./releases-source.js";
-import { pageHref } from "./release-docs.js";
+import { publicPageHref } from "./release-docs.js";
 
 const RELEASES_URL = "assets/releases.json";
 const SITE_URL = "https://pjotrgerman.xyz/";
@@ -120,7 +120,7 @@ function resolveLink(item, isUpcoming) {
   // Past: the entry's own page (description, links, photos … all in one place).
   // Upcoming: the event's own link (tickets, venue) while there is one.
   const primary = clean(item.links && item.links.primary && item.links.primary.url);
-  const url = isUpcoming ? primary || pageHref(item) : pageHref(item) || primary;
+  const url = isUpcoming ? primary || publicPageHref(item) : publicPageHref(item) || primary;
   if (!url) {
     return "";
   }

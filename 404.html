@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Not found — Petr Němec</title>
+  <script>
+    // An entry added a moment ago: its /events/<id>/ page isn't published yet, event.html may know it.
+    (function () {
+      var m = location.pathname.match(/^\/events\/([a-z0-9][a-z0-9-]*)\/?$/);
+      if (m) location.replace("/event.html?e=" + m[1]);
+    })();
+  </script>
+  <style>
+    body { margin: 0; padding: 40px 20px; background: #000; color: #ffcf33; font: 15px/1.5 monospace; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+  <p>This page isn't here (anymore).</p>
+  <p><a href="/">Home</a> · <a href="/dates.html">All dates</a></p>
+</body>
+</html>

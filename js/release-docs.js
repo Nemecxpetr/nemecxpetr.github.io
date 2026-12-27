@@ -2,7 +2,7 @@
  * Event documentation: shared helpers.
  *
  * Every entry in assets/releases.json has a stable `"id"` (e.g. "2026-11-24-melting-giants-brno")
- * and with it a page, `event.html?e=<id>`: description, facts, links and player come from the
+ * and with it a page, `/events/<id>/` (or `event.html?e=<id>`: the same page, see pageHref): description, facts, links and player come from the
  * entry itself (typed once, in releases.json). An entry with `"docs": true` also has a folder
  * `events/<id>/` holding `docs.json` (the blocks, in edit order) and its photos / files, which
  * the same page shows as well. CV, dates and home link every past entry to its page.
@@ -85,9 +85,26 @@ export function hasPage(item) {
   return Boolean(item && isValidReleaseId(item.id));
 }
 
-/** Relative link to the entry's page (prefix it with the site URL for PDFs). */
+/** The entry's public address, relative to the site: `events/<id>/`. That page is event.html with
+ *  the entry's own title, description and picture in it, for link previews (Messenger, WhatsApp …
+ *  don't run scripts). tools/build-event-pages.mjs makes it when the site is published, so it
+ *  isn't in the repo. */
+export function publicPageHref(item) {
+  return hasPage(item) ? `${EVENTS_DIR}/${encodeURIComponent(item.id)}/` : "";
+}
+
+/** False where the published pages don't exist: on a local copy of the site, and for an entry that
+ *  is only in the database so far (see releases-source.js). */
+export function hasPublicPage(item) {
+  const host = typeof location === "undefined" ? "" : location.hostname;
+  const isLocal = !host || host === "localhost" || /^[\d.]+$/.test(host);
+  return hasPage(item) && !item._remoteId && !isLocal;
+}
+
+/** Relative link to the entry's page. */
 export function pageHref(item) {
-  return hasPage(item) ? `event.html?e=${encodeURIComponent(item.id)}` : "";
+  if (!hasPage(item)) return "";
+  return hasPublicPage(item) ? publicPageHref(item) : `event.html?e=${encodeURIComponent(item.id)}`;
 }
 
 export function eventFolder(id, base = "") {

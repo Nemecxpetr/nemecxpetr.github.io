@@ -53,7 +53,7 @@ function getViewer() {
     caption.textContent = info.caption || "";
     caption.hidden = !info.caption;
     if (updateHistory) {
-      history.pushState({ photo: src }, "", `#${encodeURIComponent(src)}`);
+      history.pushState({ photo: src }, "", `${location.pathname}${location.search}#${encodeURIComponent(src)}`); // (a bare "#…" would follow <base>)
     }
   }
 

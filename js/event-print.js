@@ -9,6 +9,7 @@
  * printed: a printed page or PDF gets passed on.
  */
 
+import { publicPageHref } from "./release-docs.js";
 import { SITE, esc, fileUrl, paragraphs, richLine, watchUrl } from "./portfolio-doc.js";
 
 const RULE = /^\s*[_\-=─]{8,}\s*$/;
@@ -156,7 +157,7 @@ export function printDocumentHtml(data) {
   out.push(section("Links", links.length ? `<ul>${links.join("")}</ul>` : "", "ep-list"));
   for (const note of references) out.push(section(capital(clean(note.title)), prose(note.text), "ep-list"));
 
-  const page = `${SITE}event.html?e=${encodeURIComponent(data.id)}`;
+  const page = `${SITE}${publicPageHref({ id: data.id })}`;
   out.push(`<footer>${media.length ? "Online, with the recordings and files" : "Online"}: <a href="${esc(page)}">${esc(page.replace(/^https:\/\//, ""))}</a></footer>`);
   return out.join("");
 }

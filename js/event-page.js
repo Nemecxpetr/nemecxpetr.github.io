@@ -1,5 +1,7 @@
 /**
- * event.html?e=<id>: the page of one entry of assets/releases.json (every entry with an id has one).
+ * /events/<id>/ or event.html?e=<id>: the page of one entry of assets/releases.json (every entry
+ * with an id has one). The first is a published copy of event.html with the entry's own link
+ * preview (tools/build-event-pages.mjs); the second still works and turns into the first.
  *
  * Everything about the entry gathers here, each fact typed once:
  *   - from releases.json: the info tile (title, date, place, roles, collaborators, `context`),
@@ -34,10 +36,13 @@ import {
   WORKS_DIR,
   eventFolder,
   hasDocs,
+  hasPublicPage,
   isValidReleaseId,
   normalizeDocs,
   normalizeWork,
+  pageHref,
   playerFromUrl,
+  publicPageHref,
   workFolder,
   workOf,
   workPrivateKey
@@ -636,7 +641,7 @@ function performancesTile(performances, currentId) {
       line.appendChild(el("strong", "", performanceLine(p)));
       line.appendChild(el("span", "tile-dim", " (this page)"));
     } else {
-      line.appendChild(makeLink(`event.html?e=${encodeURIComponent(p.id)}`, `${performanceLine(p)} →`));
+      line.appendChild(makeLink(pageHref(p), `${performanceLine(p)} →`));
     }
     tile.appendChild(line);
   }
@@ -795,6 +800,24 @@ document.querySelector("[data-back]")?.addEventListener("click", (event) => {
   }
 });
 
+/** The entry's id: from /events/<id>/ or ?e=<id>. */
+function requestedId(params) {
+  const inPath = location.pathname.match(/\/events\/([^/]+)\/(?:index\.html)?$/);
+  return inPath ? inPath[1] : clean(params.get("e"));
+}
+
+/** Show the public address, so that a link copied from the address bar has the entry's preview. */
+function showPublicAddress(item) {
+  if (!location.pathname.endsWith("/event.html") || !hasPublicPage(item)) return;
+  const root = new URL("./", location.href).href;
+  if (!document.querySelector("base")) {
+    const base = document.createElement("base"); // relative addresses keep starting at the site's root
+    base.href = root;
+    document.head.prepend(base);
+  }
+  history.replaceState(history.state, "", new URL(publicPageHref(item), root).href + location.hash);
+}
+
 async function init() {
   const container = document.getElementById("event-blocks");
   if (!container) return;
@@ -803,7 +826,7 @@ async function init() {
     await renderPortfolio(params);
     return;
   }
-  const id = clean(params.get("e"));
+  const id = requestedId(params);
   if (!isValidReleaseId(id)) {
     showStatus("No event given.");
     return;
@@ -821,6 +844,7 @@ async function init() {
     showStatus("This event isn't listed (anymore).");
     return;
   }
+  showPublicAddress(item);
   const info = renderInfo(item, id);
   const about = textTile("about", clean(item.abstract));
   const title = clean(item.title) || clean(item.event) || "Event";

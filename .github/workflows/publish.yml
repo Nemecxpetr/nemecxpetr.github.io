@@ -1,0 +1,49 @@
+# Publishes the site. Before that it makes a page with its own link preview (title, text, picture)
+# for every entry of assets/releases.json: tools/build-event-pages.mjs.
+# Needs: repository Settings > Pages > Build and deployment > Source: "GitHub Actions".
+# Got stuck? Actions > publish > Run workflow.
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one at a time; of several waiting only the newest runs
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # turns the photos (.webp) into .jpg previews; without it the previews use the .webp
+      - name: Install the picture converter
+        continue-on-error: true
+        run: npm install --prefix "$RUNNER_TEMP/sharp" --no-audit --no-fund sharp@0.33
+      # if this fails the site is still published; 404.html then leads /events/<id>/ to event.html
+      - name: Make the event pages
+        continue-on-error: true
+        run: node tools/build-event-pages.mjs
+        env:
+          SHARP_DIR: ${{ runner.temp }}/sharp
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -10,6 +10,7 @@
  */
 
 import {
+  pageHref,
   DOCS_FILE, EVENTS_DIR, WORKS_DIR, normalizeDocs, normalizeWork, workOf, workPrivateKey
 } from "./release-docs.js";
 
@@ -161,5 +162,5 @@ export function unitCollaborators(u) {
 export const placeLine = (item) => [item.venue, item.city, item.country].filter(Boolean).join(", ");
 
 /** The page a work's box links to: the entry's, or a piece's newest picked performance's. */
-export const unitPage = (u) => `event.html?e=${encodeURIComponent((u.kind === "work" ? u.performances[u.performances.length - 1].item : u.item).id)}`;
+export const unitPage = (u) => pageHref(u.kind === "work" ? u.performances[u.performances.length - 1].item : u.item);
 
