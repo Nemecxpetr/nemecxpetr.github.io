@@ -94,6 +94,12 @@
     }
     textarea { min-height: 84px; resize: vertical; }
     textarea.code { font-size: 13px; min-height: 70px; }
+    /* on a computer: a wider form and taller text boxes (they also grow with the text, autoGrow) */
+    @media (min-width: 800px) {
+      dialog { max-width: 1100px; }
+      textarea { min-height: 200px; }
+      #d-intro, .block textarea[data-k="text"] { min-height: 470px; }
+    }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .row > div { min-width: 0; }
     .row label { margin-top: 14px; }
@@ -346,6 +352,19 @@
     ];
 
     const $ = (id) => document.getElementById(id);
+
+    // On a computer a text box grows with its text (up to 3/4 of the screen, then it scrolls).
+    const WIDE = matchMedia("(min-width: 800px)");
+    function autoGrow(ta) {
+      if (!WIDE.matches || !ta.offsetParent) return; // phone, or not shown yet
+      const box = ta.closest("dialog");
+      const top = box ? box.scrollTop : 0; // "auto" shrinks the box for a moment: keep the place
+      ta.style.height = "auto";
+      ta.style.height = `${Math.min(ta.scrollHeight + 2, innerHeight * 0.75)}px`;
+      if (box) box.scrollTop = top;
+    }
+    const growAll = (root) => root.querySelectorAll("textarea").forEach(autoGrow);
+    document.addEventListener("input", (e) => { if (e.target instanceof HTMLTextAreaElement) autoGrow(e.target); });
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const statusEl = $("status");
     let statusTimer = null;
@@ -609,6 +628,7 @@
       const extra = Object.fromEntries(Object.entries(data).filter(([k]) => !FORM_KEYS.has(k)));
       $("f-extra").value = Object.keys(extra).length ? JSON.stringify(extra, null, 2) : "";
       dlg.showModal();
+      growAll(dlg);
       dlg.scrollTop = 0;
       if (!id) $("f-date").focus();
     }
@@ -1517,6 +1537,7 @@
         }
         $("docs-loading").classList.add("hidden");
         $("docs-body").classList.remove("hidden");
+        growAll(dlgDocs);
         $("d-save").disabled = false;
         renderBudget();
       } catch (error) {
