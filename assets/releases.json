@@ -155,6 +155,7 @@
     "work": "hunger-artist",
     "date": "2026-10-20",
     "title": "Hunger Artist",
+    "titleCs": "Umělec v hladovění",
     "event": "",
     "type": "dance performance",
     "format": "choreography & live set",
@@ -164,7 +165,7 @@
     "country": "Czech Republic",
     "collaborators": [
       {
-        "name": "Vladena Klimek",
+        "name": "Vladlena Klimek",
         "role": "choreographer"
       }
     ],
@@ -326,10 +327,11 @@
     "date": "2026-05-15",
     "dateEnd": null,
     "title": "Hunger Artist",
-    "event": "",
+    "titleCs": "Umělec v hladovění",
+    "event": "Večer choreografií studentek HAMU",
     "type": "dance performance",
     "format": "choreography & live set",
-    "abstract": "Participation in a choreographic project presented at the KD Mlejn culture center in Prague.",
+    "abstract": "Sound for Vladlena Klimek's choreography Umělec v hladovění (Hunger Artist), presented in an evening of new works by choreography students of the HAMU Dance Department at KD Mlejn, Prague.",
     "medium": "sound for choreography",
     "artistRoles": ["composer", "sound-artist", "live-electronics"],
     "venue": "KD Mlejn",
@@ -337,17 +339,24 @@
     "country": "Czech Republic",
     "collaborators": [
       {
-        "name": "Vladena Klimek",
+        "name": "Vladlena Klimek",
         "role": "choreographer"
       }
     ],
+    "context": "Five choreographies in one evening: also Polednice (Amálie Cuplová), Actes (Melánia Ondrejčiková), Stařec a moře (Alice Silná) and UMBRUCH (Kateřina Zemanová).",
     "links": {
       "primary": {
         "label": "Video",
         "url": "https://youtu.be/_ehH8IHkluA",
         "platform": "youtube"
       },
-      "secondary": []
+      "secondary": [
+        {
+          "label": "Event",
+          "url": "https://goout.net/cs/vecer-choreografii-studentek-hamu/szvblhy/",
+          "platform": "goout"
+        }
+      ]
     }
   },
   {
@@ -857,7 +866,7 @@
     "city": "Brno",
     "country": "Czech Republic",
     "abstract": "A moment when a connection breaks so that another can form. A search for existence in the fragile space between the imagined and the real, between memory and imagination.",
-    "collaborators": ["DDD", "Vladěna Klimek", "Amálie Cuplová"],
+    "collaborators": ["DDD", "Vladlena Klimek", "Amálie Cuplová"],
     "context": "",
     "links": {
       "primary": {
