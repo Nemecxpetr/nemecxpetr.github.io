@@ -147,38 +147,8 @@
 
     <section class="section" id="portfolio">
       <h2>Portfolio</h2>
-      <nav class="portfolio-tiles" aria-label="Selected works">
-        <a class="portfolio-tile" href="portfolio.html#work-melting-giants">
-          <span class="portfolio-tile-title">Melting Giants</span>
-          <span class="portfolio-tile-kind">six instruments &amp; the audience's phones</span>
-          <span class="portfolio-tile-year">2026</span>
-        </a>
-        <a class="portfolio-tile" href="portfolio.html#work-insects-listening-session">
-          <span class="portfolio-tile-title">Insects Listening Session</span>
-          <span class="portfolio-tile-kind">8-channel improvisation, 360° video</span>
-          <span class="portfolio-tile-year">2026</span>
-        </a>
-        <a class="portfolio-tile" href="portfolio.html#work-hunger-artist">
-          <span class="portfolio-tile-title">hunger artist</span>
-          <span class="portfolio-tile-kind">sound for choreography</span>
-          <span class="portfolio-tile-year">2026</span>
-        </a>
-        <a class="portfolio-tile" href="portfolio.html#work-kostlivci-v-cesneku">
-          <span class="portfolio-tile-title">kostlivci v česneku</span>
-          <span class="portfolio-tile-kind">forest improvisation</span>
-          <span class="portfolio-tile-year">2026</span>
-        </a>
-        <a class="portfolio-tile" href="portfolio.html#work-cesta-do-kralovstvi-much">
-          <span class="portfolio-tile-title">Cesta do království much</span>
-          <span class="portfolio-tile-kind">4-channel fixed media</span>
-          <span class="portfolio-tile-year">2025</span>
-        </a>
-        <a class="portfolio-tile" href="portfolio.html#work-becoming-birdfish">
-          <span class="portfolio-tile-title">Becoming Birdfish</span>
-          <span class="portfolio-tile-kind">score for two voices &amp; electronics</span>
-          <span class="portfolio-tile-year">2025</span>
-        </a>
-      </nav>
+      <!-- filled by js/portfolio-page.js from the entries with "portfolio": true -->
+      <nav class="portfolio-tiles" aria-label="Selected works" data-portfolio-tiles></nav>
       <div class="work-actions section-actions">
         <a class="btn" href="portfolio.html">View portfolio</a>
       </div>
@@ -307,5 +277,6 @@
   </main>
 
   <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/portfolio-page.js"></script>
 </body>
 </html>

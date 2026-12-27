@@ -928,6 +928,9 @@ body[data-release-page="true"].print-mode .release-secondary-action {
 /* =========
    Works
    ========= */
+/* portfolio.html: boxes built by js/portfolio-page.js, all as wide as the column */
+[data-portfolio-works] > .work { width: 100%; }
+
 .work {
   border: 1px solid var(--hairline);
   border-radius: var(--radius);

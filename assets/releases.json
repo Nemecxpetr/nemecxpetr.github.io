@@ -44,55 +44,63 @@
     "country": "Czech Republic"
   },
   {
-      "id": "2026-11-24-melting-giants-brno",
-      "work": "melting-giants",
-      "docs": true,
-      "date": "2026-11-24",
-      "dateEnd": null,
-      "title": "Melting Giants (Brno)",
-      "event": "Setkávání nové hudby plus - JA-HA-MU",
-      "format": "music performance",
-      "type": "performance, live music, composition",
-      "abstract" : "Composition for six instruments (flute, classical guitar, violin, cello, bassoon, bass clarinet) with a live visual score on the players' and the audience's phones, composed for JA-HA-MU. Brno concert.",
-      "artistRoles": ["composer", "sound-artist"],
-      "venue": "Komorní sál JAMU",
-      "city": "Brno",
-      "country": "Czech Republic",
-      "links": {
-        "primary": {
-          "label": "Portfolio",
-          "url": "portfolio.html#work-melting-giants",
-          "platform": "portfolio"
-        },
-        "secondary": []
-      },
-      "embed": {
-        "type": "youtube",
-        "src": "https://www.youtube-nocookie.com/embed/7Y77z3paPUs?start=4080"
+    "id": "2026-11-24-melting-giants-brno",
+    "portfolio": true,
+    "work": "melting-giants",
+    "docs": true,
+    "date": "2026-11-24",
+    "dateEnd": null,
+    "title": "Melting Giants (Brno)",
+    "event": "Setkávání nové hudby plus - JA-HA-MU",
+    "format": "music performance",
+    "type": "performance, live music, composition",
+    "abstract": "Composition for six instruments (flute, classical guitar, violin, cello, bassoon, bass clarinet) with a live visual score on the players' and the audience's phones, composed for JA-HA-MU. Brno concert.",
+    "medium": "six instruments & the audience's phones",
+    "artistRoles": ["composer", "sound-artist"],
+    "venue": "Komorní sál JAMU",
+    "city": "Brno",
+    "country": "Czech Republic",
+    "collaborators": [
+      {
+        "name": "JA-HA-MU",
+        "role": "ensemble"
       }
+    ],
+    "links": {
+      "primary": null,
+      "secondary": []
+    },
+    "embed": {
+      "type": "youtube",
+      "src": "https://www.youtube-nocookie.com/embed/7Y77z3paPUs?start=4080"
+    }
   },
   {
-      "id": "2026-11-23-melting-giants-praha",
-      "work": "melting-giants",
-      "date": "2026-11-23",
-      "dateEnd": null,
-      "title": "Melting Giants (Praha)",
-      "event": "Setkávání nové hudby plus - JA-HA-MU",
-      "format": "music performance",
-      "type": "performance, live music, composition",
-      "abstract" : "Composition for six instruments (flute, classical guitar, violin, cello, bassoon, bass clarinet) with a live visual score on the players' and the audience's phones, composed for JA-HA-MU. Prague concert.",
-      "artistRoles": ["composer", "sound-artist"],
-      "venue": "Atrium Žižkov",
-      "city": "Praha",
-      "country": "Czech Republic",
-      "links": {
-        "primary": {
-          "label": "Portfolio",
-          "url": "portfolio.html#work-melting-giants",
-          "platform": "portfolio"
-        },
-        "secondary": []
+    "id": "2026-11-23-melting-giants-praha",
+    "portfolio": true,
+    "work": "melting-giants",
+    "date": "2026-11-23",
+    "dateEnd": null,
+    "title": "Melting Giants (Praha)",
+    "event": "Setkávání nové hudby plus - JA-HA-MU",
+    "format": "music performance",
+    "type": "performance, live music, composition",
+    "abstract": "Composition for six instruments (flute, classical guitar, violin, cello, bassoon, bass clarinet) with a live visual score on the players' and the audience's phones, composed for JA-HA-MU. Prague concert.",
+    "medium": "six instruments & the audience's phones",
+    "artistRoles": ["composer", "sound-artist"],
+    "venue": "Atrium Žižkov",
+    "city": "Praha",
+    "country": "Czech Republic",
+    "collaborators": [
+      {
+        "name": "JA-HA-MU",
+        "role": "ensemble"
       }
+    ],
+    "links": {
+      "primary": null,
+      "secondary": []
+    }
   },
   {
     "id": "2026-11-19-emotionally-overwhelmed-entities",
@@ -143,22 +151,29 @@
   },
   {
     "id": "2026-10-20-hunger-artist",
+    "portfolio": true,
     "date": "2026-10-20",
     "title": "Hunger Artist",
     "event": "",
     "type": "dance performance",
-    "format":"choreography & live set",
+    "format": "choreography & live set",
     "artistRoles": ["composer", "sound-artist", "live-electronics"],
     "venue": "Divadlo na Orlí",
     "city": "Brno",
     "country": "Czech Republic",
-    "collaborators": ["Vladena Klimek"],
+    "collaborators": [
+      {
+        "name": "Vladena Klimek",
+        "role": "choreographer"
+      }
+    ],
     "abstract": "Sound design for a dance performance based on the story by Franz Kafka.",
+    "medium": "sound for choreography",
     "links": {
       "primary": {
-        "label": "Portfolio",
-        "url": "portfolio.html#work-hunger-artist",
-        "platform": "portfolio"
+        "label": "Video",
+        "url": "https://youtu.be/_ehH8IHkluA",
+        "platform": "youtube"
       },
       "secondary": []
     }
@@ -258,6 +273,30 @@
     }
   },
   {
+    "id": "2026-07-03-insects-listening-session",
+    "portfolio": true,
+    "date": "2026-07-03",
+    "dateEnd": null,
+    "title": "Insects Listening Session",
+    "event": "48 Stunden Neukölln",
+    "type": "performance",
+    "format": "8-channel improvisation",
+    "abstract": "8-channel live improvisation: a listening session at Kunstraum Reuter, Neukölln, Berlin, part of the 48 Stunden Neukölln festival. Documented in 360° video.",
+    "artistRoles": ["performer", "live-electronics", "improviser"],
+    "venue": "Kunstraum Reuter",
+    "city": "Berlin",
+    "country": "Germany",
+    "medium": "8-channel improvisation, 360° video",
+    "links": {
+      "primary": {
+        "label": "360° video",
+        "url": "https://youtu.be/3RCdg9kN18E",
+        "platform": "youtube"
+      },
+      "secondary": []
+    }
+  },
+  {
     "id": "2026-06-19-erasmus-bip-concert",
     "docs": true,
     "date" : "2026-06-19",
@@ -285,26 +324,21 @@
   },
   {
     "id": "2026-04-25-kostlivci-v-cesneku",
+    "portfolio": true,
     "date": "2026-04-25",
     "dateEnd": null,
     "title": "kostlivci v česneku",
     "event": "",
     "type": "single",
     "format": "single release",
-    "artistRoles": [
-      "initiator",
-      "improviser",
-      "sound-artist",
-      "release-artist",
-      "maker"
-    ],
+    "abstract": "Spontaneous improvisation in the forest with friends. We made a xylophone from branches of a fallen tree and played together by the water spring.",
+    "artistRoles": ["initiator", "improviser", "sound-artist", "release-artist", "maker"],
     "venue": "",
     "city": "Ochoz u Brna",
     "country": "Czech Republic",
-    "collaborators": [
-      "Filip Dobrocký, Hynek Čejka, Bedřiška Ponížilová"
-    ],
+    "collaborators": ["Filip Dobrocký", "Hynek Čejka", "Bedřiška Ponížilová"],
     "context": "",
+    "medium": "forest improvisation",
     "links": {
       "primary": {
         "label": "Listen",
@@ -318,7 +352,7 @@
       "src": "https://bandcamp.com/EmbeddedPlayer/album=3390332978/size=large/bgcol=333333/linkcol=0f91ff/artwork=small/transparent=true/",
       "height": 300
     },
-    "cv":false
+    "cv": false
   },
   {
     "id": "2026-07-10-kamen-v-potoce-musi-se-nadechnout",
@@ -449,6 +483,7 @@
   },
   {
     "id": "2026-04-22-cesta-do-kralovstvi-much",
+    "portfolio": true,
     "date": "2026-04-22",
     "dateEnd": null,
     "title": "Cesta do království Much",
@@ -456,22 +491,19 @@
     "type": "composition",
     "format": "fixed composition",
     "abstract": "4-channel fixed media. Imaginative narrative composition inspired by a workshop with Yenting Hsu.",
-    "artistRoles": [
-      "composer"
-    ],
+    "artistRoles": ["composer"],
     "venue": "",
     "city": "Brno",
     "country": "Czech Republic",
     "collaborators": [],
     "context": "",
+    "medium": "4-channel fixed media",
     "links": {
       "primary": {
-        "label": "Portfolio",
-        "url": "portfolio.html#work-cesta-do-kralovstvi-much",
-        "platform": "portfolio"
+        "label": "Preview",
+        "url": "https://pjotrgerman.xyz/assets/kralovstvi_much_preview%20-%20Stereo%20Out%20-%20Output.mp3"
       },
-      "secondary": [
-      ]
+      "secondary": []
     }
   },
   {
@@ -810,6 +842,7 @@
   },
   {
     "id": "2025-10-30-becoming-fish-bird",
+    "portfolio": true,
     "docs": true,
     "date": "2025-10-30",
     "dateEnd": null,
@@ -818,10 +851,7 @@
     "type": "composition",
     "format": "composition for 2 voices + live electronics",
     "abstract": "Becoming Birdfish is a text/graphic score for two voices that functions as a guided imaginative situation. It does not use a fixed recitation text, but a series of instructions and questions that gradually shift the performers' attention from speaking to listening, from description to bodily experience, and from individual expression to dialogue within a shared sonic space. The score emphasizes communication beyond ordinary language: if words appear, the piece invites the performers to continue without a known language and to work with the voice as a physical gesture.",
-    "artistRoles": [
-      "composer",
-      "live-electronics"
-    ],
+    "artistRoles": ["composer", "live-electronics"],
     "venue": "Divadlo na Orlí",
     "city": "Brno",
     "country": "Czech Republic",
@@ -829,21 +859,25 @@
       {
         "name": "Otto Wanke",
         "role": "organizer"
+      },
+      {
+        "name": "Bedřiška Ponížilová",
+        "role": "voice"
+      },
+      {
+        "name": "Vojtěch Šembera",
+        "role": "voice"
       }
     ],
     "context": "Part of a collective composition.",
+    "medium": "score for two voices & electronics",
     "links": {
       "primary": {
-        "label": "Portfolio",
-        "url": "portfolio.html#work-becoming-birdfish",
-        "platform": "portfolio"
+        "label": "Event",
+        "url": "https://fb.me/e/85wFKYg27",
+        "platform": "facebook"
       },
       "secondary": [
-        {
-          "label": "Event",
-          "url": "https://fb.me/e/85wFKYg27",
-          "platform": "facebook"
-        },
         {
           "label": "360 Video",
           "url": "https://youtu.be/-iINWMupkYo?si=VOi-NasCb_eSuP9h",
@@ -851,7 +885,7 @@
         }
       ]
     },
-    "cv":true
+    "cv": true
   },
   {
     "id": "2025-10-29-rezone",

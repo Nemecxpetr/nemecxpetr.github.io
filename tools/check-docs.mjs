@@ -55,6 +55,7 @@ releases.forEach((item, i) => {
   if (byId.has(item.id)) return err(`${where}: duplicate id "${item.id}"`);
   byId.set(item.id, item);
   if ("docs" in item && typeof item.docs !== "boolean") err(`${where}: "docs" should be true or absent`);
+  if ("portfolio" in item && item.portfolio !== true) err(`${where}: "portfolio" should be true or absent`);
   if ("work" in item && !WORK_RE.test(String(item.work))) err(`${where}: "work" should be a slug (lowercase letters, digits and dashes)`);
 });
 

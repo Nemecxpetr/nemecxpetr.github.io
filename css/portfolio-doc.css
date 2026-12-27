@@ -1,0 +1,50 @@
+/* The printable portfolio (js/portfolio-doc.js): the admin's preview and PDF, and portfolio.html's
+   "Download PDF". The page puts it in <div id="pf-view"><article id="pf-doc">; while body has
+   .pf-on, printing prints only that. */
+#pf-doc {
+  max-width: 210mm; margin: 16px auto; padding: 16mm; background: #fff; color: #111;
+  font: 11pt/1.45 "Courier New", Courier, ui-monospace, Menlo, Consolas, monospace;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2); text-align: left;
+}
+#pf-doc a { color: #174f83; }
+#pf-doc h1 { font-size: 20pt; margin: 0 0 4mm; outline: none; color: #111; text-transform: none; letter-spacing: 0; }
+#pf-doc h1:focus { background: #fff8d6; }
+#pf-doc .pf-toc { padding-left: 7mm; margin: 0 0 8mm; }
+#pf-doc .pf-toc li { margin: 1mm 0; }
+#pf-doc .pf-toc ol { padding-left: 6mm; }
+#pf-doc .pf-block { margin-top: 4mm; }
+#pf-doc .pf-entry { padding-top: 6mm; }
+#pf-doc.pf-pages .pf-entry + .pf-entry, #pf-doc.pf-pages .pf-toc ~ .pf-entry { break-before: page; }
+#pf-doc:not(.pf-pages) .pf-entry + .pf-entry { border-top: 1px solid #ccc; margin-top: 8mm; }
+#pf-doc h2 { font-size: 15pt; margin: 0 0 2mm; text-transform: none; letter-spacing: 0; color: #111; font-weight: bold; }
+#pf-doc h3 { font-size: 12.5pt; margin: 0 0 1.5mm; color: #111; }
+#pf-doc .pf-meta { margin: 0; color: #555; font-size: 10pt; }
+#pf-doc .pf-performance { margin-top: 7mm; padding-top: 4mm; border-top: 1px dashed #bbb; }
+#pf-doc .pf-label { margin: 5mm 0 1mm; font-size: 9pt; letter-spacing: 0.04em; text-transform: uppercase; color: #777; }
+#pf-doc .pf-text { margin: 0 0 2.5mm; }
+#pf-doc .pf-text hr { border: 0; border-top: 1px solid #bbb; margin: 2mm 0; }
+#pf-doc .pf-abstract { font-style: italic; }
+#pf-doc .pf-note { break-inside: avoid; }
+#pf-doc .pf-note.is-private { border-left: 3px solid #b26a00; padding-left: 3mm; }
+#pf-doc .pf-private { color: #b26a00; text-transform: none; letter-spacing: 0; }
+#pf-doc .pf-links { margin: 0; padding-left: 5mm; }
+#pf-doc .pf-links li { margin: 1mm 0; overflow-wrap: anywhere; }
+#pf-doc .pf-url { color: #777; font-size: 9pt; }
+#pf-doc .pf-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 4mm; }
+#pf-doc figure { margin: 0; break-inside: avoid; }
+#pf-doc figure img { display: block; max-width: 100%; max-height: 95mm; margin: 0 auto; }
+#pf-doc figcaption { font-size: 8.5pt; color: #666; margin-top: 1mm; }
+#pf-doc .pf-error { color: #b3261e; }
+
+/* portfolio.html: the document exists only for printing */
+.pf-print-only { display: none; }
+
+@page { margin: 14mm; }
+@media print {
+  /* light: with a dark color-scheme the browser fills every printed page with its dark page colour */
+  html.pf-on, body.pf-on { color-scheme: light !important; max-width: none; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #111; }
+  body.pf-on > :not(#pf-view), body.pf-on .pf-tools { display: none !important; }
+  body.pf-on #pf-view { display: block !important; position: static; overflow: visible; background: #fff; }
+  body.pf-on #pf-doc { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  #pf-doc a { color: inherit; }
+}

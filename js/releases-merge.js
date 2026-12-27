@@ -10,9 +10,9 @@
 import { makeReleaseId } from "./release-docs.js";
 
 const KEY_ORDER = [
-  "id", "docs", "work", "date", "dateEnd", "dateLabel", "title", "titleEn", "titleCs", "titleAlt", "titleSecondary",
+  "id", "docs", "portfolio", "work", "date", "dateEnd", "dateLabel", "title", "titleEn", "titleCs", "titleAlt", "titleSecondary",
   "event", "type", "format", "abstract", "artistRoles", "venue", "city", "country", "place",
-  "placeUrl", "collaborators", "context", "notes", "links", "embed", "cv", "cvAuthorRole"
+  "placeUrl", "collaborators", "context", "medium", "notes", "links", "embed", "cv", "cvAuthorRole"
 ];
 const DROP_KEYS = new Set(["hidden", "_meta", "releaseKey", "_remoteId", "_index", "firebaseId"]);
 
@@ -120,7 +120,7 @@ export function mergeIntoReleasesText(text, entries) {
 
 /** Insert one (already key-ordered) entry by date: the file is newest first, and entries on the
  *  same day stay above the new one. */
-function insertEntryText(text, entry, eol = text.includes("\r\n") ? "\r\n" : "\n") {
+export function insertEntryText(text, entry, eol = text.includes("\r\n") ? "\r\n" : "\n") {
   const { arrayEnd, elements } = scanTopLevel(text);
   const parsed = elements.map((el) => {
     try { return JSON.parse(text.slice(el.start, el.end)); } catch { return null; }
@@ -223,6 +223,13 @@ export function replaceEntryInText(text, id, entry, expected = null) {
  * Throws if the entry isn't in the file (e.g. still only in the database: merge it first).
  */
 export function setDocsFlagInText(text, id, on) {
+  return setFlagInText(text, id, "docs", on);
+}
+
+/** Switch a `"<key>": true` flag of one entry on or off (e.g. "docs", "portfolio"), editing only
+ *  that line; switched on, it goes right after the entry's "id". */
+export function setFlagInText(text, id, key, on) {
+  if (!/^[a-zA-Z]+$/.test(key)) throw new Error(`flag "${key}": not a plain key`);
   const { elements } = scanTopLevel(text);
   const el = elements.find((e) => {
     try { return JSON.parse(text.slice(e.start, e.end)).id === id; } catch { return false; }
@@ -230,12 +237,12 @@ export function setDocsFlagInText(text, id, on) {
   if (!el) throw new Error(`releases.json has no entry with id "${id}" (merge it first)`);
   const original = text.slice(el.start, el.end);
   const parsed = JSON.parse(original);
-  if (Boolean(parsed.docs === true) === Boolean(on)) return text;
+  if (Boolean(parsed[key] === true) === Boolean(on)) return text;
   let body = original;
-  if ("docs" in parsed) {
+  if (key in parsed) {
     // drop the existing key (with its comma), then add it back if switching on
-    body = body.replace(/(\r?\n[ \t]*|[ \t]+)?"docs"\s*:\s*[^,\r\n}]+,[ \t]*/, "");
-    if (body === original) body = body.replace(/,\s*"docs"\s*:\s*[^,\r\n}]+/, "");
+    body = body.replace(new RegExp(`(\\r?\\n[ \\t]*|[ \\t]+)?"${key}"\\s*:\\s*[^,\\r\\n}]+,[ \\t]*`), "");
+    if (body === original) body = body.replace(new RegExp(`,\\s*"${key}"\\s*:\\s*[^,\\r\\n}]+`), "");
   }
   if (on) {
     const idMatch = body.match(/"id"\s*:\s*"[^"]*"\s*,/);
@@ -245,10 +252,10 @@ export function setDocsFlagInText(text, id, on) {
     const before = body.slice(lineStart, idMatch.index);
     const eol = text.includes("\r\n") ? "\r\n" : "\n";
     const sep = /^\s*$/.test(before) ? `${eol}${before}` : " ";
-    body = `${body.slice(0, at)}${sep}"docs": true,${body.slice(at)}`;
+    body = `${body.slice(0, at)}${sep}"${key}": true,${body.slice(at)}`;
   }
   const check = JSON.parse(body);
-  if (check.id !== id || Boolean(check.docs === true) !== Boolean(on)) throw new Error(`entry "${id}": docs flag edit failed`);
+  if (check.id !== id || Boolean(check[key] === true) !== Boolean(on)) throw new Error(`entry "${id}": ${key} flag edit failed`);
   const out = text.slice(0, el.start) + body + text.slice(el.end);
   JSON.parse(out.replace(/^\uFEFF/, ""));
   return out;
