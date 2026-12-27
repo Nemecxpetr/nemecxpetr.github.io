@@ -765,12 +765,11 @@ async function renderPortfolio(params) {
   again.addEventListener("click", () => window.print());
   status.appendChild(again);
 
-  // print once the photos are in (or after a while without them)
-  const images = [...doc.querySelectorAll("img")].filter((img) => !img.complete);
-  await Promise.race([
-    Promise.all(images.map((img) => new Promise((resolve) => { img.onload = img.onerror = resolve; }))),
-    new Promise((resolve) => setTimeout(resolve, 10000))
-  ]);
+  // print once the photos and video stills are in (a still may first fall back to a smaller one),
+  // or after a while without them
+  const ready = () => [...doc.querySelectorAll("img")].every((img) => img.complete
+    && !(/maxresdefault/.test(img.src) && img.naturalWidth <= 120));
+  for (let waited = 0; waited < 10000 && !ready(); waited += 200) await new Promise((r) => setTimeout(r, 200));
   window.print();
 }
 

@@ -3,7 +3,7 @@
  * The portfolio PDF (event.html?portfolio) is these documents one after another.
  *
  * On screen the page is a shuffled wall of tiles; on paper it reads from top to bottom:
- *   title and facts, the abstract, the longer text, the piece (for a performance of a piece),
+ *   title and facts (with a YouTube recording's still when there are no photos), the abstract, the longer text, the piece (for a performance of a piece),
  *   notes under their own titles, photos, recordings / files / links, references.
  * Built from the same data as the wall (event-page.js), hidden on screen. Private notes are never
  * printed: a printed page or PDF gets passed on.
@@ -52,6 +52,23 @@ function address(url) {
   return `<span class="ep-url">${esc(short.length > 80 ? short.split("/")[0] : short)}</span>`;
 }
 
+/** The id of a YouTube video address (watch, youtu.be, embed, shorts, live), or "". */
+function youtubeId(url) {
+  const m = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&(?:amp;)?)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(clean(url));
+  return m ? m[1] : "";
+}
+
+/** A video's thumbnail (the one picked on YouTube); when it has no full-size one, the smaller one. */
+function videoStill(id) {
+  const big = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+  const small = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  // a missing maxresdefault comes back as a 120 × 90 placeholder
+  const fallback = `if(this.src!=='${small}'&&(event.type==='error'||this.naturalWidth<=120))this.src='${small}'`;
+  const watch = `https://youtu.be/${id}`;
+  return `<figure class="ep-still"><img src="${big}" alt="" onload="${fallback}" onerror="${fallback}">`
+    + `<figcaption><a href="${watch}">Video still · ${watch.replace("https://", "")}</a></figcaption></figure>`;
+}
+
 function section(title, html, cls = "") {
   return html ? `<section${cls ? ` class="${cls}"` : ""}><h2>${esc(title)}</h2>${html}</section>` : "";
 }
@@ -86,6 +103,13 @@ export function printDocumentHtml(data) {
     data.subtitles.map((s) => `<p class="ep-subtitle">${esc(s)}</p>`).join("")}<dl>${
     data.facts.filter(([, value]) => value).map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></header>`);
 
+  // no photos: the still of its first YouTube recording, under the title
+  const photos = all.filter((b) => b.kind === "photo" && clean(b.src));
+  if (!photos.length) {
+    const video = all.map((b) => youtubeId(b.kind === "embed" ? b.src : b.url)).find(Boolean);
+    if (video) out.push(videoStill(video));
+  }
+
   out.push(prose(own.abstract, "ep-lede"), prose(own.intro), prose(data.context, "ep-context"));
   if (piece) {
     out.push(section(`${data.piece.title}: the piece`, prose(piece.abstract) + prose(piece.intro)));
@@ -97,7 +121,6 @@ export function printDocumentHtml(data) {
     out.push(section(capital(clean(note.title).replace(/^[-–—]\s+/, "") || "Note") + (note.private ? " (private)" : ""), prose(note.text), note.private ? "ep-private" : ""));
   }
 
-  const photos = all.filter((b) => b.kind === "photo" && clean(b.src));
   if (photos.length) {
     out.push(section(photos.length > 1 ? "Photographs" : "Photograph", `<div class="ep-photos${photos.length === 1 ? " is-single" : ""}">${photos.map((p) => {
       const caption = [p.caption, p.credit].map(clean).filter(Boolean).join(" · ");
