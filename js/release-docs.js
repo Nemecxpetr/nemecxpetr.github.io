@@ -85,12 +85,21 @@ export function hasPage(item) {
   return Boolean(item && isValidReleaseId(item.id));
 }
 
+/** Are the /events/<id>/ pages being published? Off while GitHub Actions can't run (the account's
+ *  billing lock, 2026-12-27): links then use event.html?e=<id>. To turn them on: set this to true,
+ *  uncomment "push" in .github/workflows/publish.yml, and set Settings > Pages > Source to
+ *  "GitHub Actions". */
+const EVENT_PAGES_PUBLISHED = false;
+
+const scriptPageHref = (item) => `event.html?e=${encodeURIComponent(item.id)}`;
+
 /** The entry's public address, relative to the site: `events/<id>/`. That page is event.html with
  *  the entry's own title, description and picture in it, for link previews (Messenger, WhatsApp …
  *  don't run scripts). tools/build-event-pages.mjs makes it when the site is published, so it
  *  isn't in the repo. */
 export function publicPageHref(item) {
-  return hasPage(item) ? `${EVENTS_DIR}/${encodeURIComponent(item.id)}/` : "";
+  if (!hasPage(item)) return "";
+  return EVENT_PAGES_PUBLISHED ? `${EVENTS_DIR}/${encodeURIComponent(item.id)}/` : scriptPageHref(item);
 }
 
 /** False where the published pages don't exist: on a local copy of the site, and for an entry that
@@ -98,13 +107,13 @@ export function publicPageHref(item) {
 export function hasPublicPage(item) {
   const host = typeof location === "undefined" ? "" : location.hostname;
   const isLocal = !host || host === "localhost" || /^[\d.]+$/.test(host);
-  return hasPage(item) && !item._remoteId && !isLocal;
+  return EVENT_PAGES_PUBLISHED && hasPage(item) && !item._remoteId && !isLocal;
 }
 
 /** Relative link to the entry's page. */
 export function pageHref(item) {
   if (!hasPage(item)) return "";
-  return hasPublicPage(item) ? publicPageHref(item) : `event.html?e=${encodeURIComponent(item.id)}`;
+  return hasPublicPage(item) ? publicPageHref(item) : scriptPageHref(item);
 }
 
 export function eventFolder(id, base = "") {

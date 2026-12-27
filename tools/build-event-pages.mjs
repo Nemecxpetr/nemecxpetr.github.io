@@ -30,7 +30,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 // The site's own rules for ids, blocks and videos (loaded as text: the repo has no package.json
 // that would tell older Node versions that js/ holds modules).
 const source = readFileSync(join(ROOT, "js/release-docs.js"), "utf8");
-const { isValidReleaseId, normalizeDocs, normalizeWork, playerFromUrl, publicPageHref, workOf } =
+const { isValidReleaseId, normalizeDocs, normalizeWork, playerFromUrl, workOf } =
   await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 
 let sharp = null;
@@ -153,7 +153,7 @@ async function buildPage(item) {
   const name = clean(item.title) || clean(item.event) || "Untitled";
   const title = `${name} — Petr Němec`;
   const description = describe(item, docs, work, name);
-  const url = SITE + publicPageHref(item);
+  const url = `${SITE}events/${item.id}/`;
   const picture = await findPicture(item, docs, work, workFolder);
   const tags = [
     `<meta name="description" content="${esc(description)}" />`,

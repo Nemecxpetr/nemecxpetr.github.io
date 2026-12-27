@@ -4,9 +4,11 @@
 # Got stuck? Actions > publish > Run workflow.
 name: publish
 
+# Paused while GitHub Actions can't run (see EVENT_PAGES_PUBLISHED in js/release-docs.js); the site
+# is published from the main branch instead. To turn it on, uncomment the two lines:
 on:
-  push:
-    branches: [main]
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 permissions:
