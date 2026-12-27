@@ -68,3 +68,6 @@ assets/hidden_promo/*
 
 # Melting Giants article: offline until rewritten (files kept locally)
 articles/melting-giants/
+
+# Design mockups (local only)
+mockups/
