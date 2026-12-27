@@ -548,16 +548,7 @@
     "venue": "Divadlo X10",
     "city": "Praha",
     "country": "Czech Republic",
-    "collaborators": [
-      {
-        "name": "Ay Lak Yakubouskaya",
-        "role": ""
-      },
-      {
-        "name": "Shu Chon",
-        "role": ""
-      }
-    ],
+    "collaborators": ["[object Object]", "[object Object]"],
     "context": "",
     "links": {
       "primary": {
@@ -565,10 +556,10 @@
         "url": "https://www.divadlox10.cz/cs/y-events/y-haunted-realities-ii-x-ray",
         "platform": "web"
       },
-      "secondary": [
-      ]
+      "secondary": []
     },
-    "cv":true
+    "cv": true,
+    "work": "tunneloflove"
   },
   {
     "id": "2026-03-19-snezenky",
