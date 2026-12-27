@@ -88,7 +88,10 @@ function makeLink(url, text, className) {
   return a;
 }
 
-/** Plain text → paragraphs; single line breaks kept, bare URLs linked. */
+/**
+ * Plain text → paragraphs; single line breaks kept, bare URLs linked. `[name](https://…)` links
+ * the name itself and hides the URL (the name may hold one pair of brackets: `[[1]](…)` shows [1]).
+ */
 function appendRichText(parent, text) {
   const paragraphs = String(text || "").replace(/\r\n/g, "\n").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   for (const para of paragraphs) {
@@ -104,9 +107,9 @@ function appendRichText(parent, text) {
       if (i && !afterRule) p.appendChild(document.createElement("br"));
       afterRule = false;
       let last = 0;
-      for (const m of line.matchAll(/https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g)) {
+      for (const m of line.matchAll(/\[((?:[^[\]]|\[[^[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g)) {
         p.appendChild(document.createTextNode(line.slice(last, m.index)));
-        p.appendChild(makeLink(m[0], m[0]));
+        p.appendChild(m[1] ? makeLink(m[2], m[1]) : makeLink(m[0], m[0]));
         last = m.index + m[0].length;
       }
       p.appendChild(document.createTextNode(line.slice(last)));
