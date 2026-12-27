@@ -256,7 +256,7 @@
       </div>
 
       <label for="f-collaborators">collaborators</label>
-      <input type="text" id="f-collaborators" placeholder="comma separated" />
+      <input type="text" id="f-collaborators" placeholder="comma separated; a role in brackets: Vladena Klimek (choreographer)" />
 
       <label for="f-abstract">abstract: short annotation (page, dates)</label>
       <textarea id="f-abstract"></textarea>
@@ -668,7 +668,7 @@
       selectedRoles = new Set(roles);
       renderRoles(roles);
       $("f-role-extra").value = "";
-      $("f-collaborators").value = (Array.isArray(data.collaborators) ? data.collaborators : []).join(", ");
+      $("f-collaborators").value = (Array.isArray(data.collaborators) ? data.collaborators : []).map(collaboratorText).filter(Boolean).join(", ");
       $("links").innerHTML = "";
       const links = data.links || {};
       const all = [links.primary, ...(Array.isArray(links.secondary) ? links.secondary : [])].filter((l) => l && l.url);
@@ -683,6 +683,17 @@
 
     function splitList(value) {
       return String(value || "").split(",").map((s) => s.trim()).filter(Boolean);
+    }
+
+    // collaborators are names, or { name, role } shown and typed as "Name (role)"
+    function collaboratorText(c) {
+      if (typeof c === "string") return c;
+      if (!c || typeof c !== "object" || !c.name) return "";
+      return c.role ? `${c.name} (${c.role})` : c.name;
+    }
+    function parseCollaborator(text) {
+      const m = /^(.+?)\s*\(([^()]+)\)$/.exec(text);
+      return m ? { name: m[1].trim(), role: m[2].trim() } : text;
     }
 
     function collect() {
@@ -704,7 +715,7 @@
       }
       const roles = [...selectedRoles, ...splitList($("f-role-extra").value)];
       if (roles.length) out.artistRoles = [...new Set(roles)];
-      const collaborators = splitList($("f-collaborators").value);
+      const collaborators = splitList($("f-collaborators").value).map(parseCollaborator);
       if (collaborators.length) out.collaborators = collaborators;
       const links = [...$("links").querySelectorAll(".link-row")].map((row) => {
         const get = (k) => row.querySelector(`[data-k="${k}"]`).value.trim();
