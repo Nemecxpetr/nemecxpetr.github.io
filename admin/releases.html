@@ -149,6 +149,52 @@
     #docs-filter { margin-bottom: 8px; }
     .list .actions a.small { font-size: 14px; text-align: center; padding: 6px 0; }
     @media (max-width: 420px) { .row { grid-template-columns: 1fr; gap: 0; } }
+
+    /* portfolio PDF: tick entries in "documentation", preview, print */
+    .printbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+    label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--fg); }
+    .pf-pick { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+    #pf-view { position: fixed; inset: 0; z-index: 50; overflow: auto; background: #e8e8e8; }
+    .pf-tools { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--hairline); }
+    .pf-tools .hint { margin: 0; }
+    #pf-doc {
+      max-width: 210mm; margin: 16px auto; padding: 16mm; background: #fff; color: #111;
+      font: 11pt/1.45 var(--font); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+    }
+    #pf-doc a { color: #174f83; }
+    #pf-doc h1 { font-size: 20pt; margin: 0 0 4mm; outline: none; }
+    #pf-doc h1:focus { background: #fff8d6; }
+    #pf-doc .pf-toc { padding-left: 7mm; margin: 0 0 8mm; }
+    #pf-doc .pf-block { margin-top: 4mm; }
+    #pf-doc .pf-toc li { margin: 1mm 0; }
+    #pf-doc .pf-entry { padding-top: 6mm; }
+    #pf-doc.pf-pages .pf-entry + .pf-entry, #pf-doc.pf-pages .pf-toc ~ .pf-entry { break-before: page; }
+    #pf-doc:not(.pf-pages) .pf-entry + .pf-entry { border-top: 1px solid #ccc; margin-top: 8mm; }
+    #pf-doc h2 { font-size: 15pt; margin: 0 0 2mm; text-transform: none; color: #111; font-weight: bold; }
+    #pf-doc .pf-meta { margin: 0; color: #555; font-size: 10pt; }
+    #pf-doc .pf-label { margin: 5mm 0 1mm; font-size: 9pt; letter-spacing: 0.04em; text-transform: uppercase; color: #777; }
+    #pf-doc .pf-text { margin: 0 0 2.5mm; }
+    #pf-doc .pf-text hr { border: 0; border-top: 1px solid #bbb; margin: 2mm 0; }
+    #pf-doc .pf-abstract { font-style: italic; }
+    #pf-doc .pf-note { break-inside: avoid; }
+    #pf-doc .pf-note.is-private { border-left: 3px solid #b26a00; padding-left: 3mm; }
+    #pf-doc .pf-private { color: #b26a00; text-transform: none; letter-spacing: 0; }
+    #pf-doc .pf-links { margin: 0; padding-left: 5mm; }
+    #pf-doc .pf-links li { margin: 1mm 0; overflow-wrap: anywhere; }
+    #pf-doc .pf-url { color: #777; font-size: 9pt; }
+    #pf-doc .pf-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 4mm; }
+    #pf-doc figure { margin: 0; break-inside: avoid; }
+    #pf-doc figure img { display: block; max-width: 100%; max-height: 95mm; margin: 0 auto; }
+    #pf-doc figcaption { font-size: 8.5pt; color: #666; margin-top: 1mm; }
+    #pf-doc .pf-error { color: #b3261e; }
+    @page { margin: 14mm; }
+    @media print {
+      body.pf-on { max-width: none; margin: 0; padding: 0; background: #fff; }
+      body.pf-on > :not(#pf-view), body.pf-on .pf-tools { display: none !important; }
+      body.pf-on #pf-view { position: static; overflow: visible; background: #fff; }
+      body.pf-on #pf-doc { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+      #pf-doc a { color: inherit; }
+    }
   </style>
 </head>
 <body>
@@ -189,6 +235,14 @@
     <h2>documentation</h2>
     <p class="hint"><b>edit info</b>: the abstract (the short annotation), title, place, links, CV. <b>document</b> / <b>edit docs</b>: photos, video/audio links, notes and files for an entry of releases.json (entries added above need merging first). Saving commits to GitHub with the token above; private notes go to the database only.</p>
     <input type="text" id="docs-filter" placeholder="filter by title, place, year…" />
+    <div class="printbar">
+      <button type="button" class="small" id="pf-open" disabled>portfolio PDF (0)</button>
+      <button type="button" class="small" id="pf-all">tick all shown</button>
+      <button type="button" class="small" id="pf-none">untick all</button>
+      <label class="inline"><input type="checkbox" id="pf-private" /> private notes</label>
+      <label class="inline"><input type="checkbox" id="pf-photos" checked /> photos</label>
+      <label class="inline"><input type="checkbox" id="pf-pages" checked /> each entry on a new page</label>
+    </div>
     <ul id="docs-list" class="list"></ul>
 
     <details class="repo">
@@ -328,6 +382,16 @@
   <datalist id="dl-city"></datalist>
   <datalist id="dl-country"></datalist>
   <datalist id="dl-link-label"><option value="Event"></option><option value="Listen"></option><option value="Video"></option><option value="Documentation"></option><option value="Portfolio"></option><option value="Recording"></option><option value="Buy"></option><option value="Map"></option><option value="Festival web"></option></datalist>
+
+  <!-- portfolio: the ticked entries of "documentation", as one printable document (print → save as PDF) -->
+  <div id="pf-view" class="hidden">
+    <div class="pf-tools">
+      <button type="button" class="primary" id="pf-print">print / save as PDF</button>
+      <button type="button" class="small" id="pf-close">close</button>
+      <span class="hint">The heading can be edited here (it is also the PDF's file name). In the print dialog choose "Save as PDF".</span>
+    </div>
+    <article id="pf-doc"></article>
+  </div>
 
   <script type="module">
     import { FIREBASE_CONFIG, ADMIN_UID } from "../js/firebase-config.js";
@@ -973,15 +1037,227 @@
           const actions = ok
             ? `<button class="small" data-edit-repo="${esc(item.id)}" title="abstract, title, links, CV …">edit info</button><button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button><a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>`
             : '<span class="hint">no "id" in releases.json</span>';
-          return `<li>${itemHtml(item, actions)}</li>`;
+          const pick = ok
+            ? `<input type="checkbox" class="pf-pick" data-pick="${esc(item.id)}" title="in the portfolio PDF"${picked.has(item.id) ? " checked" : ""} />`
+            : "";
+          return `<li>${pick}${itemHtml(item, actions)}</li>`;
         });
       $("docs-list").innerHTML = rows.join("") || '<li class="empty">Nothing matches.</li>';
+      updatePrintButton();
     }
     $("docs-filter").addEventListener("input", renderDocsList);
     $("docs-list").addEventListener("click", (event) => {
       const b = event.target.closest("[data-doc]");
       if (b) openDocs(b.dataset.doc);
     });
+
+    // --------------------------------------------------------- portfolio PDF
+    // Tick entries in the documentation list → "portfolio PDF": one document with each entry's
+    // facts, abstract, longer text, notes (private ones only when asked), links and photos, newest
+    // first, shown as a preview. Printing it (Save as PDF) prints only that document. The
+    // documentation is read from the published site, like event.html shows it.
+    const SITE = "https://pjotrgerman.xyz/";
+    const HEADING_KEY = "releasesAdmin.portfolioHeading";
+    const PF_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const picked = new Set(); // ids ticked in the documentation list
+    let pfRun = 0;
+
+    function updatePrintButton() {
+      $("pf-open").textContent = `portfolio PDF (${picked.size})`;
+      $("pf-open").disabled = picked.size === 0;
+    }
+    $("docs-list").addEventListener("change", (event) => {
+      const box = event.target.closest("[data-pick]");
+      if (!box) return;
+      if (box.checked) picked.add(box.dataset.pick); else picked.delete(box.dataset.pick);
+      updatePrintButton();
+    });
+    $("pf-all").onclick = () => {
+      $("docs-list").querySelectorAll("[data-pick]").forEach((b) => { b.checked = true; picked.add(b.dataset.pick); });
+      updatePrintButton();
+    };
+    $("pf-none").onclick = () => {
+      picked.clear();
+      $("docs-list").querySelectorAll("[data-pick]").forEach((b) => { b.checked = false; });
+      updatePrintButton();
+    };
+
+    const pfDate = (iso) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+      return m ? `${Number(m[3])} ${PF_MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso || "");
+    };
+    const pfLink = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
+    const pfAbs = (url) => { try { return new URL(url, SITE).href; } catch { return ""; } };
+    /** A photo/file of the event's folder: `base` "../" to show it here, SITE for a link in the PDF. */
+    const pfSrc = (id, src, base) => (/^(https?:)?\/\//i.test(src) || src.startsWith("/")
+      ? src
+      : `${base}${EVENTS_DIR}/${id}/${src.replace(/^\.\//, "")}`);
+    /** A YouTube player URL → a link to watch it (from the same second, if it starts later). */
+    const pfWatch = (url) => {
+      const yt = /youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,})/.exec(String(url || ""));
+      if (!yt) return url;
+      const start = /[?&](?:amp;)?start=(\d+)/.exec(url);
+      return `https://youtu.be/${yt[1]}${start ? `?t=${start[1]}` : ""}`;
+    };
+
+    // The same text rules as the event page (js/event-page.js appendRichText): paragraphs, line
+    // breaks, bare URLs and [name](https://…) linked, a line of ________ as a rule.
+    const PF_RICH = /\[((?:[^[\]]|\[[^[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g;
+    function pfText(text, cls = "") {
+      return String(text || "").replace(/\r\n/g, "\n").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((para) => {
+        let html = "";
+        let afterRule = true;
+        for (const line of para.split("\n")) {
+          if (/^\s*[_\-=─]{8,}\s*$/.test(line)) { html += "<hr />"; afterRule = true; continue; }
+          if (!afterRule) html += "<br />";
+          afterRule = false;
+          let last = 0;
+          for (const m of line.matchAll(PF_RICH)) {
+            html += esc(line.slice(last, m.index)) + (m[1] ? pfLink(m[2], m[1]) : pfLink(m[0], m[0]));
+            last = m.index + m[0].length;
+          }
+          html += esc(line.slice(last));
+        }
+        return `<div class="pf-text${cls ? ` ${cls}` : ""}">${html}</div>`;
+      }).join("");
+    }
+
+    async function pfLoad(item, withPrivate) {
+      let docs = normalizeDocs(null);
+      const errors = [];
+      if (item.docs === true) {
+        try {
+          const resp = await fetch(`../${EVENTS_DIR}/${item.id}/${DOCS_FILE}`, { cache: "no-cache" });
+          if (resp.ok) docs = normalizeDocs(await resp.json());
+          else errors.push(`documentation could not be read (${resp.status})`);
+        } catch (error) {
+          errors.push(`documentation could not be read (${error.message})`);
+        }
+      }
+      let notes = [];
+      if (withPrivate) {
+        try {
+          const raw = (await dbApi.get(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${item.id}`))).val();
+          if (raw && raw.notes) notes = (Array.isArray(raw.notes) ? raw.notes : Object.values(raw.notes)).filter(Boolean);
+        } catch (error) {
+          errors.push(`private notes could not be read (${error.message})`);
+        }
+      }
+      return { item, docs, notes, errors };
+    }
+
+    function pfEntry({ item, docs, notes, errors }, opts) {
+      const id = item.id;
+      const title = item.title || item.event || id;
+      const when = pfDate(item.date) + (item.dateEnd ? ` – ${pfDate(item.dateEnd)}` : "");
+      const place = [item.venue, item.city, item.country].filter(Boolean).join(", ");
+      const roles = (Array.isArray(item.artistRoles) ? item.artistRoles : []).map((r) => String(r).replace(/-/g, " ")).join(", ");
+      const withWho = (Array.isArray(item.collaborators) ? item.collaborators : [])
+        .map((c) => (typeof c === "string" ? c : [c && c.name, c && c.role ? `(${c.role})` : ""].filter(Boolean).join(" ")))
+        .filter(Boolean).join(", ");
+
+      // private notes at their places among the blocks, as in the docs editor
+      const blocks = [...docs.blocks];
+      [...notes].sort((a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0)).forEach((n) => {
+        blocks.splice(Math.min(blocks.length, Number(n.pos) || 0), 0, { kind: "note", text: n.text, date: n.date, title: n.title, private: true });
+      });
+
+      const parts = [`<h2>${esc(title)}</h2>`];
+      if (item.event && item.event !== title) parts.push(`<p class="pf-meta">${esc(item.event)}</p>`);
+      parts.push(`<p class="pf-meta">${esc([when, item.format || item.type, place].filter(Boolean).join(" · "))}</p>`);
+      if (roles) parts.push(`<p class="pf-meta">role: ${esc(roles)}</p>`);
+      if (withWho) parts.push(`<p class="pf-meta">with ${esc(withWho)}</p>`);
+      if (item.context) parts.push(`<div class="pf-block pf-meta">${pfText(item.context)}</div>`);
+      if (item.abstract) parts.push(`<div class="pf-block">${pfText(item.abstract, "pf-abstract")}</div>`);
+      if (docs.intro) parts.push(`<div class="pf-block">${pfText(docs.intro)}</div>`);
+
+      for (const b of blocks) {
+        if (b.kind !== "note" || !String(b.text || "").trim()) continue;
+        const label = ["note", b.title, pfDate(b.date)].filter(Boolean).join(" · ");
+        parts.push(`<div class="pf-note${b.private ? " is-private" : ""}"><p class="pf-label">${esc(label)}${b.private ? ' <span class="pf-private">· private</span>' : ""}</p>${pfText(b.text)}</div>`);
+      }
+
+      const links = [];
+      const seen = new Set();
+      const addLink = (url, label, caption = "") => {
+        if (!url || seen.has(url)) return;
+        seen.add(url);
+        links.push({ url, text: [label || url, caption].filter(Boolean).join(" — "), showUrl: Boolean(label) && label !== url });
+      };
+      const own = item.links || {};
+      [own.primary, ...(Array.isArray(own.secondary) ? own.secondary : [])]
+        .filter((l) => l && l.url)
+        .forEach((l) => addLink(pfAbs(l.url), l.label));
+      if (item.embed && item.embed.src) addLink(pfAbs(pfWatch(item.embed.src)), "player");
+      for (const b of blocks) {
+        if (b.kind === "video" || b.kind === "audio" || b.kind === "embed" || b.kind === "link") {
+          addLink(pfAbs(pfWatch(b.kind === "embed" ? b.src : b.url)), b.label || (b.kind === "link" ? "" : b.kind), b.caption);
+        } else if ((b.kind === "file" || b.kind === "sound") && b.src) {
+          addLink(pfSrc(id, b.src, SITE), b.label || String(b.src).split("/").pop(), b.caption);
+        }
+      }
+      addLink(`${SITE}event.html?e=${encodeURIComponent(id)}`, "page on pjotrgerman.xyz");
+      parts.push(`<p class="pf-label">links</p><ul class="pf-links">${links.map((l) =>
+        `<li>${pfLink(l.url, l.text)}${l.showUrl ? ` <span class="pf-url">${esc(l.url)}</span>` : ""}</li>`).join("")}</ul>`);
+
+      const photos = opts.photos ? blocks.filter((b) => b.kind === "photo" && b.src) : [];
+      if (photos.length) {
+        parts.push(`<div class="pf-photos">${photos.map((p) => {
+          const cap = [p.caption, p.credit].filter(Boolean).join(" · ");
+          return `<figure><img src="${esc(pfSrc(id, p.src, "../"))}" alt="${esc(p.caption || "")}" />${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+        }).join("")}</div>`);
+      }
+      for (const e of errors) parts.push(`<p class="pf-error">${esc(e)}</p>`);
+      return `<section class="pf-entry" id="pf-${esc(id)}">${parts.join("")}</section>`;
+    }
+
+    function pfHeading() {
+      try { return localStorage.getItem(HEADING_KEY) || "Petr Němec — portfolio"; } catch { return "Petr Němec — portfolio"; }
+    }
+
+    async function openPortfolio() {
+      const items = staticItems.filter((i) => i && picked.has(i.id)).sort(byDateDesc);
+      if (!items.length) return;
+      const opts = { private: $("pf-private").checked, photos: $("pf-photos").checked };
+      const run = (pfRun += 1);
+      const doc = $("pf-doc");
+      doc.className = $("pf-pages").checked ? "pf-pages" : "";
+      doc.innerHTML = `<p>loading ${items.length} ${items.length === 1 ? "entry" : "entries"}…</p>`;
+      document.body.classList.add("pf-on");
+      $("pf-view").classList.remove("hidden");
+      $("pf-view").scrollTop = 0;
+      $("pf-print").disabled = true;
+      const loaded = await Promise.all(items.map((item) => pfLoad(item, opts.private)));
+      if (run !== pfRun) return; // closed or opened again meanwhile
+      const toc = loaded.length > 1
+        ? `<ol class="pf-toc">${loaded.map(({ item }) =>
+          `<li><a href="#pf-${esc(item.id)}">${esc(item.title || item.event || item.id)}</a> <span class="pf-url">${esc(pfDate(item.date))}</span></li>`).join("")}</ol>`
+        : "";
+      doc.innerHTML = `<h1 contenteditable="true" spellcheck="false">${esc(pfHeading())}</h1>${toc}${loaded.map((e) => pfEntry(e, opts)).join("")}`;
+      $("pf-print").disabled = false;
+    }
+
+    function closePortfolio() {
+      pfRun += 1;
+      const h = $("pf-doc").querySelector("h1");
+      if (h) { try { localStorage.setItem(HEADING_KEY, h.textContent.trim()); } catch { /* private mode */ } }
+      $("pf-view").classList.add("hidden");
+      document.body.classList.remove("pf-on");
+      $("pf-doc").innerHTML = "";
+    }
+
+    $("pf-open").onclick = openPortfolio;
+    $("pf-close").onclick = closePortfolio;
+    addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !$("pf-view").classList.contains("hidden")) closePortfolio();
+    });
+    $("pf-print").onclick = () => {
+      const h = $("pf-doc").querySelector("h1");
+      const before = document.title;
+      document.title = (h ? h.textContent.trim() : "") || "portfolio"; // the PDF's suggested file name
+      addEventListener("afterprint", () => { document.title = before; }, { once: true });
+      window.print();
+    };
 
     async function ghApi(token, method, path, body) {
       const resp = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}${path}`, {
