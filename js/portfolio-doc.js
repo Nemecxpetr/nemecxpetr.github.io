@@ -24,11 +24,11 @@ const byDateDesc = (a, b) => String(b.date || "").localeCompare(String(a.date ||
 const byDateAsc = (a, b) => String(a.date || "").localeCompare(String(b.date || ""));
 const absUrl = (url) => { try { return new URL(url, SITE).href; } catch { return ""; } };
 /** A photo/file of a folder (events/<id> or works/<slug>): `base` is where the site root is. */
-const fileUrl = (folder, src, base) => (/^(https?:)?\/\//i.test(src) || src.startsWith("/")
+export const fileUrl = (folder, src, base) => (/^(https?:)?\/\//i.test(src) || src.startsWith("/")
   ? src
   : `${base}${folder}/${String(src).replace(/^\.\//, "")}`);
 /** A YouTube player URL → a link to watch it (from the same second, if it starts later). */
-const watchUrl = (url) => {
+export const watchUrl = (url) => {
   const yt = /youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,})/.exec(String(url || ""));
   if (!yt) return url;
   const start = /[?&](?:amp;)?start=(\d+)/.exec(url);
@@ -39,7 +39,7 @@ const link = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
 // The same text rules as the event page (js/event-page.js appendRichText): paragraphs, line
 // breaks, bare URLs and [name](https://…) linked, a line of ________ as a rule.
 const RICH = /\[((?:[^[\]]|\[[^[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g;
-function richLine(line) {
+export function richLine(line) {
   let html = "";
   let last = 0;
   for (const m of line.matchAll(RICH)) {
@@ -48,7 +48,7 @@ function richLine(line) {
   }
   return html + esc(line.slice(last));
 }
-const paragraphs = (text) => String(text || "").replace(/\r\n/g, "\n").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+export const paragraphs = (text) => String(text || "").replace(/\r\n/g, "\n").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
 /** Rich text as <div class="pf-text"> paragraphs (the printable document). */
 export function richText(text, cls = "") {

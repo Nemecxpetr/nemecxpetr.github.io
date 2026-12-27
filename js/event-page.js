@@ -16,13 +16,16 @@
  * A performance of a piece (`"work": "<slug>"`, see release-docs.js) gets two labelled walls:
  * "this performance" (all of the above) and "<piece> — the piece": works/<slug>/docs.json, shared
  * by every performance, with a tile listing the performances.
+ * Printed, the page is a text document in a fixed order instead of the wall: event-print.js.
  */
 
 import { fetchAllReleases } from "./releases-source.js";
 import {
   ADMIN_BROWSER_FLAG,
   DOCS_FILE,
+  EVENTS_DIR,
   PRIVATE_DOCS_PATH,
+  WORKS_DIR,
   eventFolder,
   hasDocs,
   isValidReleaseId,
@@ -34,6 +37,7 @@ import {
   workPrivateKey
 } from "./release-docs.js";
 import { renderPhotoWall } from "./photo-wall.js";
+import { renderPrintDocument } from "./event-print.js";
 
 const SDK = "10.12.2";
 /** A file block tagged `"score": true` gets this contact note (scoreTile). */
@@ -646,6 +650,36 @@ async function loadPiece(slug, items) {
   return { slug, docs, performances, title: docs.title || slug.replace(/-/g, " ") };
 }
 
+// ------------------------------------------------------------------ the printed document
+
+function renderPrint(item, id, docs, fromRelease, piece) {
+  const title = clean(item.title) || clean(item.event) || "Untitled";
+  const isOther = (text) => text && text.toLowerCase() !== title.toLowerCase();
+  const alt = [item.titleEn, item.titleCs, item.titleSecondary, item.titleAlt].map(clean).find(isOther);
+  const roles = (Array.isArray(item.artistRoles) ? item.artistRoles : [])
+    .map((r) => clean(r).replace(/-/g, " "))
+    .filter((r) => r && r !== "release artist" && r !== "maker");
+  renderPrintDocument({
+    id,
+    title,
+    subtitles: alt ? [alt] : [],
+    facts: [
+      ["Date", formatDateRange(item)],
+      ["Place", [clean(item.venue) || clean(item.place), clean(item.city), clean(item.country)].filter(Boolean).join(", ")],
+      ["Event", isOther(clean(item.event)) ? clean(item.event) : ""],
+      ["Form", clean(item.format) || clean(item.type)],
+      ["With", formatCollaborators(item.collaborators)],
+      ["Role", roles.join(", ")]
+    ],
+    context: clean(item.context) || clean(item.notes),
+    parts: [
+      { folder: `${EVENTS_DIR}/${id}`, abstract: clean(item.abstract), intro: docs.intro, blocks: [...fromRelease, ...docs.blocks] },
+      ...(piece ? [{ folder: `${WORKS_DIR}/${piece.slug}`, ...piece.docs }] : [])
+    ],
+    piece: piece ? { title: piece.title, performances: piece.performances.map((p) => performanceLine(p).replace(" | ", ", ")) } : null
+  });
+}
+
 // ------------------------------------------------------------------ page
 
 function showStatus(text, withDatesLink = true) {
@@ -728,6 +762,7 @@ async function init() {
   }
 
   const shown = renderBlocks(container, folder, docs, title, head, fromRelease);
+  renderPrint(item, id, docs, fromRelease, piece);
   if (!shown && head.length < 2 && !piece) showStatus("No documentation yet.", false);
 
   const [privateNotes, piecePrivate] = await loadPrivateNotes(piece ? [id, workPrivateKey(piece.slug)] : [id]);

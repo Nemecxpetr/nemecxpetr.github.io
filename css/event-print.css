@@ -1,0 +1,62 @@
+/* event.html on paper / as a PDF: a text document (built by js/event-print.js) instead of the wall.
+   To change the typeface, change --ep-font. */
+#event-print { display: none; }
+
+@page { size: A4; margin: 24mm 26mm 22mm; }
+
+@media print {
+  @page {
+    @bottom-center { content: counter(page); font: 9pt "Palatino Linotype", Palatino, Georgia, serif; color: #666; }
+  }
+
+  :root.has-print-doc { color-scheme: light; }
+  .has-print-doc body { background: #fff; }
+  .has-print-doc body > :not(#event-print) { display: none !important; }
+
+  #event-print {
+    --ep-font: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    display: block;
+    color: #111;
+    font: 11pt/1.5 var(--ep-font);
+    overflow-wrap: break-word;
+    print-color-adjust: exact;
+  }
+
+  /* title and facts */
+  #event-print header { margin-bottom: 9mm; }
+  #event-print .ep-author { margin: 0 0 2mm; color: #555; }
+  #event-print h1 { font: 400 25pt/1.15 var(--ep-font); letter-spacing: -0.005em; text-transform: none; text-wrap: balance; }
+  #event-print .ep-subtitle { margin: 1.5mm 0 0; font-size: 13pt; font-style: italic; }
+  #event-print dl { margin: 6mm 0 0; padding: 3mm 0; border: solid #999; border-width: 0.5pt 0; font-size: 10pt; line-height: 1.45; }
+  #event-print dl > div { display: grid; grid-template-columns: 26mm 1fr; }
+  #event-print dt { color: #555; }
+  #event-print dd { margin: 0; }
+
+  /* text */
+  #event-print p { margin: 0 0 3.2mm; orphans: 3; widows: 3; text-wrap: pretty; }
+  #event-print .ep-lede { font-size: 12.5pt; line-height: 1.45; }
+  #event-print .ep-lede + p:not(.ep-lede) { margin-top: 6mm; }
+  #event-print .ep-context { color: #444; font-style: italic; }
+  #event-print .ep-pre { white-space: pre-wrap; }
+  #event-print .ep-rule { display: block; margin: 2mm 0; border-top: 0.5pt solid #999; }
+  #event-print section { margin-top: 9mm; }
+  #event-print h2 { margin: 0 0 2.5mm; font: 700 13pt/1.25 var(--ep-font); break-after: avoid; }
+  #event-print a { color: inherit; text-decoration: underline; text-decoration-color: #aaa; text-decoration-thickness: 0.5pt; text-underline-offset: 1.5pt; }
+
+  /* lists: performances, recordings, links, references */
+  #event-print ul { margin: 0; padding: 0; list-style: none; }
+  #event-print ol { margin: 0; padding-left: 6mm; }
+  #event-print li { margin: 0 0 1.6mm; break-inside: avoid; }
+  #event-print .ep-list { font-size: 10pt; line-height: 1.45; }
+  #event-print .ep-url { color: #555; overflow-wrap: anywhere; }
+
+  /* photos: two to a row, never cut by a page break */
+  #event-print .ep-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; align-items: start; }
+  #event-print .ep-photos.is-single { grid-template-columns: 1fr; }
+  #event-print figure { margin: 0; break-inside: avoid; }
+  #event-print figure img { display: block; max-width: 100%; max-height: 120mm; }
+  #event-print figcaption { margin-top: 1.5mm; color: #555; font-size: 9pt; line-height: 1.35; }
+
+  #event-print footer { margin-top: 10mm; padding-top: 2.5mm; border-top: 0.5pt solid #999; color: #555; font-size: 9pt; break-inside: avoid; }
+  #event-print footer a { text-decoration: none; }
+}
