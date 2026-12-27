@@ -10,8 +10,9 @@
 
 import { fetchAllReleases } from "./releases-source.js";
 import {
-  esc, loadUnits, portfolioDocHtml, portfolioUnits, unitKey, unitMedium, unitPage, unitTitle, unitYears
+  esc, loadUnits, portfolioUnits, unitKey, unitMedium, unitPage, unitTitle, unitYears
 } from "./portfolio-doc.js";
+import { portfolioPrintHtml } from "./portfolio-print.js";
 
 /** Anchors of the old hand-written portfolio.html that differ from the generated ones. */
 const OLD_ANCHORS = { "work-becoming-birdfish": "work-becoming-fish-bird" };
@@ -27,13 +28,13 @@ function tileHtml(u) {
         </a>`;
 }
 
-/** The printable document, ready in the page; only the button prints it (Ctrl+P prints the page). */
-function initPrint(loaded, button) {
-  const view = document.createElement("div");
-  view.id = "pf-view";
-  view.className = "pf-print-only";
-  view.innerHTML = `<article id="pf-doc" class="pf-pages">${portfolioDocHtml(loaded, { heading: "Petr Němec — Portfolio", photos: true, base: "" })}</article>`;
-  document.body.append(view);
+/** The printable portfolio, ready in the page; only the button prints it (Ctrl+P prints the page). */
+async function initPrint(loaded, button) {
+  const doc = document.createElement("article");
+  doc.id = "event-print";
+  doc.innerHTML = await portfolioPrintHtml(loaded, { base: "" });
+  document.body.append(doc);
+  // css/portfolio-print.css: with .pf-on, printing prints only the document
   const on = (yes) => [document.documentElement, document.body].forEach((el) => el.classList.toggle("pf-on", yes));
   button.hidden = false;
   button.addEventListener("click", () => {

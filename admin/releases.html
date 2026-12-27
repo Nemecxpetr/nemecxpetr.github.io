@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>releases admin</title>
   <link rel="icon" type="image/png" href="../favicon_1.png" />
-  <link rel="stylesheet" href="../css/portfolio-doc.css" />
+  <link rel="stylesheet" href="../css/portfolio-print.css" />
   <style>
     :root {
       color-scheme: light dark;
@@ -162,7 +162,7 @@
     #pf-view { position: fixed; inset: 0; z-index: 50; overflow: auto; background: #e8e8e8; }
     .pf-tools { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--hairline); }
     .pf-tools .hint { margin: 0; }
-    /* the document itself: css/portfolio-doc.css */
+    /* the document itself: css/portfolio-print.css */
   </style>
 </head>
 <body>
@@ -209,8 +209,6 @@
       <button type="button" class="small" id="pf-only">show only ☆</button>
       <button type="button" class="small" id="pf-open" disabled>portfolio PDF</button>
       <label class="inline"><input type="checkbox" id="pf-private" /> private notes</label>
-      <label class="inline"><input type="checkbox" id="pf-photos" checked /> photos</label>
-      <label class="inline"><input type="checkbox" id="pf-pages" checked /> each entry on a new page</label>
     </div>
     <ul id="docs-list" class="list"></ul>
 
@@ -372,7 +370,7 @@
       <button type="button" class="small" id="pf-close">close</button>
       <span class="hint">The heading can be edited here (it is also the PDF's file name). In the print dialog choose "Save as PDF".</span>
     </div>
-    <article id="pf-doc"></article>
+    <article id="event-print"></article>
   </div>
 
   <script type="module">
@@ -382,7 +380,8 @@
       mergeIntoReleasesText, firebaseIdsInText, setDocsFlagInText,
       findEntryInText, replaceEntryInText, orderLike, sameEntry, setFlagInText
     } from "../js/releases-merge.js";
-    import { portfolioUnits, loadUnits, portfolioDocHtml } from "../js/portfolio-doc.js";
+    import { portfolioUnits, loadUnits } from "../js/portfolio-doc.js";
+    import { portfolioPrintHtml } from "../js/portfolio-print.js";
     import {
       ADMIN_BROWSER_FLAG, DOCS_FILE, EVENTS_DIR, PRIVATE_DOCS_PATH, WORKS_DIR,
       SOUND_FILE_RE, isValidReleaseId, makeReleaseId, normalizeDocs, normalizeWork, playerFromUrl, slugify,
@@ -1058,7 +1057,7 @@
     // Portfolio PDF and this page's PDF all show those entries (js/portfolio-doc.js). Stars change
     // here first; "save selection" commits them in one commit. The PDF shows the stars as they
     // are now (saved or not), as a preview; printing it prints only that document.
-    const HEADING_KEY = "releasesAdmin.portfolioHeading";
+    const HEADING_KEY = "releasesAdmin.portfolioTitle";
     const picked = new Set();      // ☆ now
     let pickedSaved = new Set();   // ☆ in releases.json
     let onlyPicked = false;
@@ -1136,7 +1135,7 @@
     }
 
     function pfHeading() {
-      try { return localStorage.getItem(HEADING_KEY) || "Petr Němec — portfolio"; } catch { return "Petr Němec — portfolio"; }
+      try { return localStorage.getItem(HEADING_KEY) || "Portfolio"; } catch { return "Portfolio"; }
     }
 
     async function openPortfolio() {
@@ -1144,8 +1143,7 @@
       if (!units.length) return;
       const withPrivate = $("pf-private").checked;
       const run = (pfRun += 1);
-      const doc = $("pf-doc");
-      doc.className = $("pf-pages").checked ? "pf-pages" : "";
+      const doc = $("event-print");
       doc.innerHTML = `<p>loading ${picked.size} ${picked.size === 1 ? "entry" : "entries"}…</p>`;
       document.documentElement.classList.add("pf-on");
       document.body.classList.add("pf-on");
@@ -1154,18 +1152,20 @@
       $("pf-print").disabled = true;
       const loaded = await loadUnits(units, { base: "../", privateNotes: withPrivate ? pfPrivateNotes : null });
       if (run !== pfRun) return; // closed or opened again meanwhile
-      doc.innerHTML = portfolioDocHtml(loaded, { heading: pfHeading(), editableHeading: true, photos: $("pf-photos").checked, base: "../" });
+      const html = await portfolioPrintHtml(loaded, { title: pfHeading(), editableTitle: true, includePrivate: withPrivate, base: "../" });
+      if (run !== pfRun) return;
+      doc.innerHTML = html;
       $("pf-print").disabled = false;
     }
 
     function closePortfolio() {
       pfRun += 1;
-      const h = $("pf-doc").querySelector("h1");
+      const h = $("event-print").querySelector(".ep-cover h1");
       if (h) { try { localStorage.setItem(HEADING_KEY, h.textContent.trim()); } catch { /* private mode */ } }
       $("pf-view").classList.add("hidden");
       document.documentElement.classList.remove("pf-on");
       document.body.classList.remove("pf-on");
-      $("pf-doc").innerHTML = "";
+      $("event-print").innerHTML = "";
     }
 
     $("pf-open").onclick = openPortfolio;
@@ -1174,9 +1174,9 @@
       if (e.key === "Escape" && !$("pf-view").classList.contains("hidden")) closePortfolio();
     });
     $("pf-print").onclick = () => {
-      const h = $("pf-doc").querySelector("h1");
+      const h = $("event-print").querySelector(".ep-cover h1");
       const before = document.title;
-      document.title = (h ? h.textContent.trim() : "") || "portfolio"; // the PDF's suggested file name
+      document.title = `Petr Němec — ${(h ? h.textContent.trim() : "") || "Portfolio"}`; // the PDF's suggested file name
       addEventListener("afterprint", () => { document.title = before; }, { once: true });
       window.print();
     };
