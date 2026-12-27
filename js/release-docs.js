@@ -29,11 +29,19 @@
  * Private notes are not in the repo: they live in the Firebase database under
  * `private/docs/<id>` (readable only by the admin account) and appear on the event page only
  * for that account.
+ *
+ * Pieces performed more than once: entries with the same `"work": "<slug>"` (e.g. the Praha and
+ * Brno concerts of Melting Giants) are performances of one piece. The piece has documentation of
+ * its own, shared by all of them, in `works/<slug>/docs.json`: the same format as above plus
+ *   "title": "Melting Giants", "abstract": "what the piece is"
+ * (its private notes: `private/docs/work~<slug>`). Each performance keeps its own
+ * events/<id>/ for that night; its page shows both, labelled ("this performance" / "the piece").
  */
 
 export const EVENTS_DIR = "events";
 export const DOCS_FILE = "docs.json";
 export const PRIVATE_DOCS_PATH = "private/docs";
+export const WORKS_DIR = "works";
 /** Set by admin/releases.html after signing in, so the public event page only loads Firebase
  *  (to show private notes) in the admin's own browser. */
 export const ADMIN_BROWSER_FLAG = "releasesAdmin.signedIn";
@@ -84,6 +92,25 @@ export function pageHref(item) {
 
 export function eventFolder(id, base = "") {
   return `${base}${EVENTS_DIR}/${id}/`;
+}
+
+export function isValidWorkSlug(slug) {
+  return typeof slug === "string" && /^[a-z0-9][a-z0-9-]{0,59}$/.test(slug);
+}
+
+/** The piece an entry is a performance of (its `work` slug), or "". */
+export function workOf(item) {
+  const slug = item && typeof item.work === "string" ? item.work.trim() : "";
+  return isValidWorkSlug(slug) ? slug : "";
+}
+
+export function workFolder(slug, base = "") {
+  return `${base}${WORKS_DIR}/${slug}/`;
+}
+
+/** Where a piece's private notes are (next to the entries' ones, so the same database rules apply). */
+export function workPrivateKey(slug) {
+  return `work~${slug}`;
 }
 
 function parseUrl(url) {
@@ -155,4 +182,11 @@ export function normalizeDocs(raw) {
     intro: typeof docs.intro === "string" ? docs.intro : "",
     blocks: blocks.filter((b) => b && typeof b === "object" && BLOCK_KINDS.includes(b.kind))
   };
+}
+
+/** A piece's works/<slug>/docs.json: like normalizeDocs, plus the piece's title and abstract. */
+export function normalizeWork(raw) {
+  const docs = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const text = (value) => (typeof value === "string" ? value.trim() : "");
+  return { title: text(docs.title), abstract: text(docs.abstract), ...normalizeDocs(raw) };
 }

@@ -45,6 +45,7 @@
   },
   {
       "id": "2026-11-24-melting-giants-brno",
+      "work": "melting-giants",
       "docs": true,
       "date": "2026-11-24",
       "dateEnd": null,
@@ -72,6 +73,7 @@
   },
   {
       "id": "2026-11-23-melting-giants-praha",
+      "work": "melting-giants",
       "date": "2026-11-23",
       "dateEnd": null,
       "title": "Melting Giants (Praha)",

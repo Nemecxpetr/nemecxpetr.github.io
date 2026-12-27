@@ -275,3 +275,21 @@ a.tile-link:hover { background: rgba(255, 207, 51, 0.08); }
 
 /* photos without a stored size: hold a 3:2 shape until they load, so the masonry can place them */
 .event-wall .photo-link img:not([width]) { aspect-ratio: auto 3 / 2; }
+
+/* a performance of a piece: two walls, "this performance" and "<piece>: the piece", each headed */
+.wall-heading {
+  margin: 0 0 0.5rem;
+  font-size: clamp(0.8rem, 2.4vw, 0.95rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-dim);
+}
+
+.event-piece {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tile-line);
+}
+
+.event-performance + .event-performance { margin-top: 0.35rem; }

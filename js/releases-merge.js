@@ -10,7 +10,7 @@
 import { makeReleaseId } from "./release-docs.js";
 
 const KEY_ORDER = [
-  "id", "docs", "date", "dateEnd", "dateLabel", "title", "titleEn", "titleCs", "titleAlt", "titleSecondary",
+  "id", "docs", "work", "date", "dateEnd", "dateLabel", "title", "titleEn", "titleCs", "titleAlt", "titleSecondary",
   "event", "type", "format", "abstract", "artistRoles", "venue", "city", "country", "place",
   "placeUrl", "collaborators", "context", "notes", "links", "embed", "cv", "cvAuthorRole"
 ];

@@ -13,6 +13,9 @@
  * itself its player (soundTile).
  * In the admin's own browser (signed in on admin/releases.html) private notes from the Firebase
  * database are shown too; nobody else ever loads Firebase here.
+ * A performance of a piece (`"work": "<slug>"`, see release-docs.js) gets two labelled walls:
+ * "this performance" (all of the above) and "<piece> — the piece": works/<slug>/docs.json, shared
+ * by every performance, with a tile listing the performances.
  */
 
 import { fetchAllReleases } from "./releases-source.js";
@@ -24,7 +27,11 @@ import {
   hasDocs,
   isValidReleaseId,
   normalizeDocs,
-  playerFromUrl
+  normalizeWork,
+  playerFromUrl,
+  workFolder,
+  workOf,
+  workPrivateKey
 } from "./release-docs.js";
 import { renderPhotoWall } from "./photo-wall.js";
 
@@ -118,12 +125,13 @@ function appendRichText(parent, text) {
   }
 }
 
-/** A file or photo path from docs.json: relative to the event's folder unless it's a full URL. */
-function resolveSrc(id, src) {
+/** A file or photo path from docs.json: relative to its folder (events/<id>/ or works/<slug>/)
+ *  unless it's a full URL. */
+function resolveSrc(folder, src) {
   const value = clean(src);
   if (!value) return "";
   if (/^(https?:)?\/\//i.test(value) || value.startsWith("/")) return value;
-  return eventFolder(id) + value.replace(/^\.\//, "");
+  return folder + value.replace(/^\.\//, "");
 }
 
 function hostLabel(url) {
@@ -482,24 +490,24 @@ function shuffle(values) {
  * Every block becomes a tile of one gapless wall (the photos.html look). The `head` tiles (info,
  * about) come first; the rest are shuffled on every visit ("gallery" layout: photos first).
  */
-function renderBlocks(container, id, docs, title, head, extraBlocks = []) {
+function renderBlocks(container, folder, docs, title, head, extraBlocks = []) {
   if (playingSound) playingSound.pause();
   container.innerHTML = "";
   const tiles = [];
   for (const block of [...extraBlocks, ...docs.blocks]) {
     if (block.kind === "photo") {
-      const src = resolveSrc(id, block.src);
+      const src = resolveSrc(folder, block.src);
       if (src) tiles.push({ photo: { src, credit: block.credit, caption: block.caption, width: Number(block.w), height: Number(block.h) } });
       continue;
     }
     let node = null;
     if (block.kind === "video" || block.kind === "audio" || block.kind === "embed") node = renderMedia(block, title);
-    else if (block.kind === "sound" && clean(block.src)) node = soundTile(resolveSrc(id, block.src), block.label, block.caption);
+    else if (block.kind === "sound" && clean(block.src)) node = soundTile(resolveSrc(folder, block.src), block.label, block.caption);
     else if (block.kind === "note") node = textTile("note", block.text, { head: [clean(block.title), formatDate(block.date)].filter(Boolean).join(" · "), isPrivate: block.private });
     else if (block.kind === "link" && clean(block.url)) node = linkTile(clean(block.url), block.label, block.caption);
     else if (block.kind === "file" && clean(block.src)) {
       const label = clean(block.label) || clean(block.src).split("/").pop();
-      const url = resolveSrc(id, block.src);
+      const url = resolveSrc(folder, block.src);
       node = block.score === true
         ? scoreTile(url, label, block.caption, title)
         : linkTile(url, label, block.caption, "file");
@@ -517,8 +525,7 @@ function renderBlocks(container, id, docs, title, head, extraBlocks = []) {
   const photos = ordered.filter((t) => t.photo).map((t) => t.photo);
   renderPhotoWall(container, photos);
   const links = new Map([...container.querySelectorAll(".photo-link")].map((a) => [a.dataset.photoSrc, a]));
-  wallTiles = ordered.map((t) => (t.photo ? links.get(t.photo.src) : t.node)).filter(Boolean);
-  wallColumns = 0;
+  walls.set(container, { tiles: ordered.map((t) => (t.photo ? links.get(t.photo.src) : t.node)).filter(Boolean), columns: 0 });
   layoutWall(container);
   return tiles.length;
 }
@@ -526,17 +533,18 @@ function renderBlocks(container, id, docs, title, head, extraBlocks = []) {
 // ------------------------------------------------------------------ masonry
 
 const TILE_WIDTH = 400; // px: about one column per 400 px of screen, at most one per tile
-let wallTiles = [];
-let wallColumns = 0;
+const walls = new Map(); // wall container → { tiles, columns } (a performance of a piece has two walls)
 
 /** Gapless masonry: each tile goes into the currently shortest column. */
 function layoutWall(container, force = false) {
-  const columns = Math.max(1, Math.min(wallTiles.length, Math.round(container.clientWidth / TILE_WIDTH) || 1));
-  if (columns === wallColumns && !force) return;
-  wallColumns = columns;
+  const wall = walls.get(container);
+  if (!wall) return;
+  const columns = Math.max(1, Math.min(wall.tiles.length, Math.round(container.clientWidth / TILE_WIDTH) || 1));
+  if (columns === wall.columns && !force) return;
+  wall.columns = columns;
   const cols = Array.from({ length: columns }, () => el("div", "wall-column"));
   container.replaceChildren(...cols);
-  for (const tile of wallTiles) {
+  for (const tile of wall.tiles) {
     const shortest = cols.reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a));
     shortest.appendChild(tile);
   }
@@ -546,8 +554,7 @@ let wallResize = 0;
 addEventListener("resize", () => {
   clearTimeout(wallResize);
   wallResize = setTimeout(() => {
-    const container = document.getElementById("event-blocks");
-    if (container && wallTiles.length) layoutWall(container);
+    for (const container of walls.keys()) layoutWall(container);
   }, 200);
 });
 
@@ -565,10 +572,12 @@ function withPrivateNotes(docs, notes) {
   return { ...docs, blocks };
 }
 
-async function loadPrivateNotes(id) {
+/** Private notes of each key (an entry id, or workPrivateKey(slug) for a piece): a list per key. */
+async function loadPrivateNotes(keys) {
+  const none = keys.map(() => []);
   let flag = "";
   try { flag = localStorage.getItem(ADMIN_BROWSER_FLAG) || ""; } catch { /* private mode */ }
-  if (flag !== "1") return [];
+  if (flag !== "1") return none;
   try {
     const [{ FIREBASE_CONFIG, ADMIN_UID }, appMod, authMod, dbMod] = await Promise.all([
       import("./firebase-config.js"),
@@ -581,15 +590,60 @@ async function loadPrivateNotes(id) {
     const user = await new Promise((resolve) => {
       const off = authMod.onAuthStateChanged(auth, (u) => { off(); resolve(u); });
     });
-    if (!user || user.uid !== ADMIN_UID) return [];
-    const snap = await dbMod.get(dbMod.ref(dbMod.getDatabase(app), `${PRIVATE_DOCS_PATH}/${id}`));
-    const value = snap.val();
-    const list = value && Array.isArray(value.notes) ? value.notes : value && value.notes ? Object.values(value.notes) : [];
-    return list.filter((n) => n && typeof n.text === "string" && n.text.trim());
+    if (!user || user.uid !== ADMIN_UID) return none;
+    const db = dbMod.getDatabase(app);
+    return await Promise.all(keys.map(async (key) => {
+      const value = (await dbMod.get(dbMod.ref(db, `${PRIVATE_DOCS_PATH}/${key}`))).val();
+      const list = value && Array.isArray(value.notes) ? value.notes : value && value.notes ? Object.values(value.notes) : [];
+      return list.filter((n) => n && typeof n.text === "string" && n.text.trim());
+    }));
   } catch (error) {
     console.warn("event: private notes unavailable", error);
-    return [];
+    return none;
   }
+}
+
+// ------------------------------------------------------------------ a piece performed more than once
+
+/** "24 Nov 2026 | Komorní sál JAMU, Brno": one performance, for headings and the list. */
+function performanceLine(item) {
+  return [formatDateRange(item), [clean(item.venue) || clean(item.place), clean(item.city)].filter(Boolean).join(", ")]
+    .filter(Boolean).join(" | ");
+}
+
+function wallHeading(text) {
+  return el("h2", "wall-heading", text);
+}
+
+/** Every performance of the piece, oldest first; this one marked, the others linked. */
+function performancesTile(performances, currentId) {
+  const tile = el("div", "tile tile-text");
+  tile.appendChild(el("p", "tile-label", "performances"));
+  for (const p of performances) {
+    const line = el("p", "event-performance");
+    if (p.id === currentId) {
+      line.appendChild(el("strong", "", performanceLine(p)));
+      line.appendChild(el("span", "tile-dim", " (this page)"));
+    } else {
+      line.appendChild(makeLink(`event.html?e=${encodeURIComponent(p.id)}`, `${performanceLine(p)} →`));
+    }
+    tile.appendChild(line);
+  }
+  return tile;
+}
+
+async function loadPiece(slug, items) {
+  let docs = normalizeWork(null);
+  try {
+    const resp = await fetch(workFolder(slug) + DOCS_FILE, { cache: "no-cache" });
+    if (resp.ok) docs = normalizeWork(await resp.json());
+  } catch (error) {
+    console.warn("event: the piece's docs.json unavailable", error);
+  }
+  const performances = items
+    .filter((i) => i && workOf(i) === slug && isValidReleaseId(i.id))
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  return { slug, docs, performances, title: docs.title || slug.replace(/-/g, " ") };
 }
 
 // ------------------------------------------------------------------ page
@@ -624,8 +678,9 @@ async function init() {
   }
 
   let item = null;
+  let items = [];
   try {
-    const items = await fetchAllReleases();
+    items = await fetchAllReleases();
     item = items.find((i) => i && i.id === id) || null;
   } catch (error) {
     console.warn("event: releases unavailable", error);
@@ -650,13 +705,36 @@ async function init() {
   // pinned first, in reading order: info, the abstract ("about"), docs.json's longer text ("more")
   const head = [info, about, docs.intro ? textTile("more", docs.intro) : null].filter(Boolean);
   const fromRelease = releaseBlocks(item, docs.blocks);
-  const shown = renderBlocks(container, id, docs, title, head, fromRelease);
-  if (!shown && head.length < 2) showStatus("No documentation yet.", false);
+  const folder = eventFolder(id);
 
-  const privateNotes = await loadPrivateNotes(id);
-  if (privateNotes.length) {
-    document.getElementById("event-status").hidden = true;
-    renderBlocks(container, id, withPrivateNotes(docs, privateNotes), title, head, fromRelease);
+  // a performance of a piece: this wall is "this performance", the piece gets a wall of its own
+  const slug = workOf(item);
+  const piece = slug ? await loadPiece(slug, items) : null;
+  let pieceWall = null;
+  let pieceHead = [];
+  if (piece) {
+    container.before(wallHeading(`this performance: ${performanceLine(item)}`));
+    const section = el("section", "event-piece");
+    section.appendChild(wallHeading(`${piece.title}: the piece`));
+    pieceWall = el("div", "event-wall");
+    section.appendChild(pieceWall);
+    container.after(section);
+    pieceHead = [
+      textTile("the piece", piece.docs.abstract),
+      piece.docs.intro ? textTile("more", piece.docs.intro) : null,
+      performancesTile(piece.performances, id)
+    ].filter(Boolean);
+    renderBlocks(pieceWall, workFolder(piece.slug), piece.docs, piece.title, pieceHead);
+  }
+
+  const shown = renderBlocks(container, folder, docs, title, head, fromRelease);
+  if (!shown && head.length < 2 && !piece) showStatus("No documentation yet.", false);
+
+  const [privateNotes, piecePrivate] = await loadPrivateNotes(piece ? [id, workPrivateKey(piece.slug)] : [id]);
+  if (privateNotes.length || (piecePrivate && piecePrivate.length)) document.getElementById("event-status").hidden = true;
+  if (privateNotes.length) renderBlocks(container, folder, withPrivateNotes(docs, privateNotes), title, head, fromRelease);
+  if (piecePrivate && piecePrivate.length) {
+    renderBlocks(pieceWall, workFolder(piece.slug), withPrivateNotes(piece.docs, piecePrivate), piece.title, pieceHead);
   }
 }
 

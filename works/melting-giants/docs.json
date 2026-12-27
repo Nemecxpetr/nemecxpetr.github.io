@@ -1,0 +1,13 @@
+{
+  "title": "Melting Giants",
+  "abstract": "Composition for six instruments (flute, classical guitar, violin, cello, bassoon, bass clarinet), written for JA-HA-MU. Three duos become two beings, cosi and čímsi, travelling between ice and vapour in opposite directions. Players and listeners alike read their phones: a cellular automaton of water and ice that is frozen and melted live during the piece.",
+  "layout": "flow",
+  "blocks": [
+    {
+      "kind": "link",
+      "url": "https://pjotrgerman.xyz/melting-giants/experiments/live.html",
+      "label": "cosi / čímsi",
+      "caption": "the live visual score on the phones"
+    }
+  ]
+}

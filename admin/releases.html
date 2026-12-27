@@ -172,6 +172,9 @@
     #pf-doc:not(.pf-pages) .pf-entry + .pf-entry { border-top: 1px solid #ccc; margin-top: 8mm; }
     #pf-doc h2 { font-size: 15pt; margin: 0 0 2mm; text-transform: none; color: #111; font-weight: bold; }
     #pf-doc .pf-meta { margin: 0; color: #555; font-size: 10pt; }
+    #pf-doc h3 { font-size: 12.5pt; margin: 0 0 1.5mm; }
+    #pf-doc .pf-performance { margin-top: 7mm; padding-top: 4mm; border-top: 1px dashed #bbb; }
+    #pf-doc .pf-toc ol { padding-left: 6mm; }
     #pf-doc .pf-label { margin: 5mm 0 1mm; font-size: 9pt; letter-spacing: 0.04em; text-transform: uppercase; color: #777; }
     #pf-doc .pf-text { margin: 0 0 2.5mm; }
     #pf-doc .pf-text hr { border: 0; border-top: 1px solid #bbb; margin: 2mm 0; }
@@ -296,6 +299,9 @@
       <label for="f-context">context</label>
       <input type="text" id="f-context" placeholder="e.g. Student works concert." />
 
+      <label for="f-work">piece: performances of one piece share its documentation</label>
+      <input type="text" id="f-work" list="dl-work" placeholder="e.g. melting-giants (the same on every performance)" />
+
       <fieldset>
         <legend>links</legend>
         <div id="links"></div>
@@ -330,6 +336,12 @@
       <div id="docs-loading" class="hint">loading…</div>
 
       <div id="docs-body" class="hidden">
+        <div id="d-piece" class="hidden">
+          <label for="d-piece-title">the piece's title</label>
+          <input type="text" id="d-piece-title" placeholder="e.g. Melting Giants" />
+          <label for="d-piece-abstract">what the piece is (shown on every performance's page, under "the piece")</label>
+          <textarea id="d-piece-abstract"></textarea>
+        </div>
         <div class="row">
           <div>
             <label for="d-layout">layout</label>
@@ -342,7 +354,7 @@
         </div>
         <label for="d-intro">longer text: on the page only (optional)</label>
         <textarea id="d-intro"></textarea>
-        <div class="hint">Shown right after the abstract ("about"). The short annotation itself goes in the entry's abstract ("edit info" in the list), not here.</div>
+        <div class="hint" id="d-intro-hint">Shown right after the abstract ("about"). The short annotation itself goes in the entry's abstract ("edit info" in the list), not here.</div>
 
         <div id="d-blocks"></div>
 
@@ -381,6 +393,7 @@
   <datalist id="dl-venue"></datalist>
   <datalist id="dl-city"></datalist>
   <datalist id="dl-country"></datalist>
+  <datalist id="dl-work"></datalist>
   <datalist id="dl-link-label"><option value="Event"></option><option value="Listen"></option><option value="Video"></option><option value="Documentation"></option><option value="Portfolio"></option><option value="Recording"></option><option value="Buy"></option><option value="Map"></option><option value="Festival web"></option></datalist>
 
   <!-- portfolio: the ticked entries of "documentation", as one printable document (print → save as PDF) -->
@@ -401,8 +414,9 @@
       findEntryInText, replaceEntryInText, orderLike, sameEntry
     } from "../js/releases-merge.js";
     import {
-      ADMIN_BROWSER_FLAG, DOCS_FILE, EVENTS_DIR, PRIVATE_DOCS_PATH,
-      SOUND_FILE_RE, isValidReleaseId, makeReleaseId, normalizeDocs, playerFromUrl, slugify
+      ADMIN_BROWSER_FLAG, DOCS_FILE, EVENTS_DIR, PRIVATE_DOCS_PATH, WORKS_DIR,
+      SOUND_FILE_RE, isValidReleaseId, makeReleaseId, normalizeDocs, normalizeWork, playerFromUrl, slugify,
+      workOf, workPrivateKey
     } from "../js/release-docs.js";
 
     const GH = { owner: "Nemecxpetr", repo: "nemecxpetr.github.io", branch: "main", path: "assets/releases.json" };
@@ -609,7 +623,7 @@
     let editingRepo = null; // { id, original }: editing an entry of releases.json
     let selectedRoles = new Set();
 
-    const FIELDS = ["date", "dateEnd", "title", "event", "type", "format", "venue", "city", "country", "abstract", "context", "cvAuthorRole"];
+    const FIELDS = ["date", "dateEnd", "title", "event", "type", "format", "venue", "city", "country", "abstract", "context", "work", "cvAuthorRole"];
     const FORM_KEYS = new Set([...FIELDS, "artistRoles", "collaborators", "links", "cv", "hidden",
       "releaseKey", "_remoteId", "_index", "_meta", "firebaseId", "id", "docs"]);
 
@@ -708,6 +722,8 @@
       if (!v("title")) throw new Error("Title is required.");
       if (v("dateEnd") && v("dateEnd") < v("date")) throw new Error("End date is before the start date.");
       for (const k of FIELDS) if (v(k)) out[k] = v(k);
+      if (out.work) out.work = slugify(out.work, 60); // "Melting Giants" → "melting-giants"
+      if (!out.work) delete out.work;
       // stable id (documentation folder, links); kept when the title changes later
       if (editingRepo) {
         out.id = editingRepo.id;
@@ -1022,7 +1038,7 @@
     const fmtMB = (bytes) => `${(bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0)} MB`;
 
     const dlgDocs = $("dlg-docs");
-    let docState = null;        // { id, item, existing: Map(name → { size, url }), docsText, hadPrivate }
+    let docState = null;        // { target (docTarget), existing: Map(name → { size, url }), docsText, hadPrivate }
     const newFiles = new Map(); // block uid → { name, blob, size, url }
     let repoBytes = null;
     let uidSeq = 0;
@@ -1035,7 +1051,7 @@
         .map((item) => {
           const ok = isValidReleaseId(item.id);
           const actions = ok
-            ? `<button class="small" data-edit-repo="${esc(item.id)}" title="abstract, title, links, CV …">edit info</button><button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button><a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>`
+            ? `<button class="small" data-edit-repo="${esc(item.id)}" title="abstract, title, links, CV …">edit info</button><button class="small" data-doc="${esc(item.id)}">${item.docs === true ? "edit docs" : "document"}</button>${workOf(item) ? `<button class="small" data-work="${esc(workOf(item))}" title="documentation shared by every performance of ${esc(workOf(item))}">piece docs</button>` : ""}<a class="small" href="../event.html?e=${encodeURIComponent(item.id)}" target="_blank" rel="noopener">view</a>`
             : '<span class="hint">no "id" in releases.json</span>';
           const pick = ok
             ? `<input type="checkbox" class="pf-pick" data-pick="${esc(item.id)}" title="in the portfolio PDF"${picked.has(item.id) ? " checked" : ""} />`
@@ -1048,7 +1064,9 @@
     $("docs-filter").addEventListener("input", renderDocsList);
     $("docs-list").addEventListener("click", (event) => {
       const b = event.target.closest("[data-doc]");
-      if (b) openDocs(b.dataset.doc);
+      if (b) openDocs({ kind: "event", key: b.dataset.doc });
+      const w = event.target.closest("[data-work]");
+      if (w) openDocs({ kind: "work", key: w.dataset.work });
     });
 
     // --------------------------------------------------------- portfolio PDF
@@ -1088,10 +1106,10 @@
     };
     const pfLink = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
     const pfAbs = (url) => { try { return new URL(url, SITE).href; } catch { return ""; } };
-    /** A photo/file of the event's folder: `base` "../" to show it here, SITE for a link in the PDF. */
-    const pfSrc = (id, src, base) => (/^(https?:)?\/\//i.test(src) || src.startsWith("/")
+    /** A photo/file of a folder (events/<id> or works/<slug>): `base` "../" to show it here, SITE for a link in the PDF. */
+    const pfSrc = (folder, src, base) => (/^(https?:)?\/\//i.test(src) || src.startsWith("/")
       ? src
-      : `${base}${EVENTS_DIR}/${id}/${src.replace(/^\.\//, "")}`);
+      : `${base}${folder}/${src.replace(/^\.\//, "")}`);
     /** A YouTube player URL → a link to watch it (from the same second, if it starts later). */
     const pfWatch = (url) => {
       const yt = /youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,})/.exec(String(url || ""));
@@ -1122,55 +1140,56 @@
       }).join("");
     }
 
-    async function pfLoad(item, withPrivate) {
-      let docs = normalizeDocs(null);
+    async function pfFetchDocs(folder, normalize) {
+      try {
+        const resp = await fetch(`../${folder}/${DOCS_FILE}`, { cache: "no-cache" });
+        if (resp.ok) return { docs: normalize(await resp.json()), error: "" };
+        return { docs: normalize(null), error: resp.status === 404 ? "" : `documentation could not be read (${resp.status})` };
+      } catch (error) {
+        return { docs: normalize(null), error: `documentation could not be read (${error.message})` };
+      }
+    }
+
+    async function pfPrivateNotes(key) {
+      const raw = (await dbApi.get(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${key}`))).val();
+      return raw && raw.notes ? (Array.isArray(raw.notes) ? raw.notes : Object.values(raw.notes)).filter(Boolean) : [];
+    }
+
+    /** An entry, or a piece (kind "work"): its docs.json and, when asked, its private notes. */
+    async function pfLoad(unit, withPrivate) {
+      const isWork = unit.kind === "work";
+      const folder = isWork ? `${WORKS_DIR}/${unit.slug}` : `${EVENTS_DIR}/${unit.item.id}`;
       const errors = [];
-      if (item.docs === true) {
-        try {
-          const resp = await fetch(`../${EVENTS_DIR}/${item.id}/${DOCS_FILE}`, { cache: "no-cache" });
-          if (resp.ok) docs = normalizeDocs(await resp.json());
-          else errors.push(`documentation could not be read (${resp.status})`);
-        } catch (error) {
-          errors.push(`documentation could not be read (${error.message})`);
-        }
+      let docs = (isWork ? normalizeWork : normalizeDocs)(null);
+      if (isWork || unit.item.docs === true) {
+        const got = await pfFetchDocs(folder, isWork ? normalizeWork : normalizeDocs);
+        docs = got.docs;
+        if (got.error) errors.push(got.error);
       }
       let notes = [];
       if (withPrivate) {
         try {
-          const raw = (await dbApi.get(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${item.id}`))).val();
-          if (raw && raw.notes) notes = (Array.isArray(raw.notes) ? raw.notes : Object.values(raw.notes)).filter(Boolean);
+          notes = await pfPrivateNotes(isWork ? workPrivateKey(unit.slug) : unit.item.id);
         } catch (error) {
           errors.push(`private notes could not be read (${error.message})`);
         }
       }
-      return { item, docs, notes, errors };
+      return { ...unit, folder, docs, notes, errors };
     }
 
-    function pfEntry({ item, docs, notes, errors }, opts) {
-      const id = item.id;
-      const title = item.title || item.event || id;
-      const when = pfDate(item.date) + (item.dateEnd ? ` – ${pfDate(item.dateEnd)}` : "");
-      const place = [item.venue, item.city, item.country].filter(Boolean).join(", ");
-      const roles = (Array.isArray(item.artistRoles) ? item.artistRoles : []).map((r) => String(r).replace(/-/g, " ")).join(", ");
-      const withWho = (Array.isArray(item.collaborators) ? item.collaborators : [])
-        .map((c) => (typeof c === "string" ? c : [c && c.name, c && c.role ? `(${c.role})` : ""].filter(Boolean).join(" ")))
-        .filter(Boolean).join(", ");
+    const pfWhere = (item) => [item.venue, item.city, item.country].filter(Boolean).join(", ");
+    const pfWhen = (item) => pfDate(item.date) + (item.dateEnd ? ` – ${pfDate(item.dateEnd)}` : "");
 
-      // private notes at their places among the blocks, as in the docs editor
+    /** The longer text, notes, links and photos of an entry or a piece. */
+    function pfMaterial({ folder, docs, notes, errors }, opts, { ownLinks = [], embed = null, page = "" } = {}) {
       const blocks = [...docs.blocks];
+      // private notes at their places among the blocks, as in the docs editor
       [...notes].sort((a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0)).forEach((n) => {
         blocks.splice(Math.min(blocks.length, Number(n.pos) || 0), 0, { kind: "note", text: n.text, date: n.date, title: n.title, private: true });
       });
 
-      const parts = [`<h2>${esc(title)}</h2>`];
-      if (item.event && item.event !== title) parts.push(`<p class="pf-meta">${esc(item.event)}</p>`);
-      parts.push(`<p class="pf-meta">${esc([when, item.format || item.type, place].filter(Boolean).join(" · "))}</p>`);
-      if (roles) parts.push(`<p class="pf-meta">role: ${esc(roles)}</p>`);
-      if (withWho) parts.push(`<p class="pf-meta">with ${esc(withWho)}</p>`);
-      if (item.context) parts.push(`<div class="pf-block pf-meta">${pfText(item.context)}</div>`);
-      if (item.abstract) parts.push(`<div class="pf-block">${pfText(item.abstract, "pf-abstract")}</div>`);
+      const parts = [];
       if (docs.intro) parts.push(`<div class="pf-block">${pfText(docs.intro)}</div>`);
-
       for (const b of blocks) {
         if (b.kind !== "note" || !String(b.text || "").trim()) continue;
         const label = ["note", b.title, pfDate(b.date)].filter(Boolean).join(" · ");
@@ -1184,31 +1203,70 @@
         seen.add(url);
         links.push({ url, text: [label || url, caption].filter(Boolean).join(" — "), showUrl: Boolean(label) && label !== url });
       };
-      const own = item.links || {};
-      [own.primary, ...(Array.isArray(own.secondary) ? own.secondary : [])]
-        .filter((l) => l && l.url)
-        .forEach((l) => addLink(pfAbs(l.url), l.label));
-      if (item.embed && item.embed.src) addLink(pfAbs(pfWatch(item.embed.src)), "player");
+      ownLinks.filter((l) => l && l.url).forEach((l) => addLink(pfAbs(l.url), l.label));
+      if (embed && embed.src) addLink(pfAbs(pfWatch(embed.src)), "player");
       for (const b of blocks) {
         if (b.kind === "video" || b.kind === "audio" || b.kind === "embed" || b.kind === "link") {
           addLink(pfAbs(pfWatch(b.kind === "embed" ? b.src : b.url)), b.label || (b.kind === "link" ? "" : b.kind), b.caption);
         } else if ((b.kind === "file" || b.kind === "sound") && b.src) {
-          addLink(pfSrc(id, b.src, SITE), b.label || String(b.src).split("/").pop(), b.caption);
+          addLink(pfSrc(folder, b.src, SITE), b.label || String(b.src).split("/").pop(), b.caption);
         }
       }
-      addLink(`${SITE}event.html?e=${encodeURIComponent(id)}`, "page on pjotrgerman.xyz");
-      parts.push(`<p class="pf-label">links</p><ul class="pf-links">${links.map((l) =>
-        `<li>${pfLink(l.url, l.text)}${l.showUrl ? ` <span class="pf-url">${esc(l.url)}</span>` : ""}</li>`).join("")}</ul>`);
+      if (page) addLink(page, "page on pjotrgerman.xyz");
+      if (links.length) {
+        parts.push(`<p class="pf-label">links</p><ul class="pf-links">${links.map((l) =>
+          `<li>${pfLink(l.url, l.text)}${l.showUrl ? ` <span class="pf-url">${esc(l.url)}</span>` : ""}</li>`).join("")}</ul>`);
+      }
 
       const photos = opts.photos ? blocks.filter((b) => b.kind === "photo" && b.src) : [];
       if (photos.length) {
         parts.push(`<div class="pf-photos">${photos.map((p) => {
           const cap = [p.caption, p.credit].filter(Boolean).join(" · ");
-          return `<figure><img src="${esc(pfSrc(id, p.src, "../"))}" alt="${esc(p.caption || "")}" />${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+          return `<figure><img src="${esc(pfSrc(folder, p.src, "../"))}" alt="${esc(p.caption || "")}" />${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
         }).join("")}</div>`);
       }
       for (const e of errors) parts.push(`<p class="pf-error">${esc(e)}</p>`);
-      return `<section class="pf-entry" id="pf-${esc(id)}">${parts.join("")}</section>`;
+      return parts.join("");
+    }
+
+    /** One entry: h2 on its own, h3 as a performance under its piece. */
+    function pfEntry(e, opts, level = 2) {
+      const { item } = e;
+      const id = item.id;
+      const title = item.title || item.event || id;
+      const roles = (Array.isArray(item.artistRoles) ? item.artistRoles : []).map((r) => String(r).replace(/-/g, " ")).join(", ");
+      const withWho = (Array.isArray(item.collaborators) ? item.collaborators : [])
+        .map((c) => (typeof c === "string" ? c : [c && c.name, c && c.role ? `(${c.role})` : ""].filter(Boolean).join(" ")))
+        .filter(Boolean).join(", ");
+      const parts = [`<h${level}>${esc(title)}</h${level}>`];
+      if (item.event && item.event !== title) parts.push(`<p class="pf-meta">${esc(item.event)}</p>`);
+      parts.push(`<p class="pf-meta">${esc([pfWhen(item), item.format || item.type, pfWhere(item)].filter(Boolean).join(" · "))}</p>`);
+      if (roles) parts.push(`<p class="pf-meta">role: ${esc(roles)}</p>`);
+      if (withWho) parts.push(`<p class="pf-meta">with ${esc(withWho)}</p>`);
+      if (item.context) parts.push(`<div class="pf-block pf-meta">${pfText(item.context)}</div>`);
+      if (item.abstract) parts.push(`<div class="pf-block">${pfText(item.abstract, "pf-abstract")}</div>`);
+      const own = item.links || {};
+      parts.push(pfMaterial(e, opts, {
+        ownLinks: [own.primary, ...(Array.isArray(own.secondary) ? own.secondary : [])],
+        embed: item.embed,
+        page: `${SITE}event.html?e=${encodeURIComponent(id)}`
+      }));
+      const tag = level === 2 ? "section" : "div";
+      return `<${tag} class="${level === 2 ? "pf-entry" : "pf-performance"}" id="pf-${esc(id)}">${parts.join("")}</${tag}>`;
+    }
+
+    /** A piece: its own text and material, then each ticked performance under it. */
+    function pfPiece(w, opts) {
+      const title = w.docs.title || w.slug.replace(/-/g, " ");
+      const all = staticItems
+        .filter((i) => i && workOf(i) === w.slug)
+        .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+      const parts = [`<h2>${esc(title)}</h2>`];
+      parts.push(`<p class="pf-meta">piece · performed ${esc(all.map((i) => [pfDate(i.date), i.city].filter(Boolean).join(", ")).join("; "))}</p>`);
+      if (w.docs.abstract) parts.push(`<div class="pf-block">${pfText(w.docs.abstract, "pf-abstract")}</div>`);
+      parts.push(pfMaterial(w, opts));
+      for (const p of w.performances) parts.push(pfEntry(p, opts, 3));
+      return `<section class="pf-entry pf-work" id="pf-work-${esc(w.slug)}">${parts.join("")}</section>`;
     }
 
     function pfHeading() {
@@ -1218,6 +1276,19 @@
     async function openPortfolio() {
       const items = staticItems.filter((i) => i && picked.has(i.id)).sort(byDateDesc);
       if (!items.length) return;
+      // performances of one piece go together, under the piece, where its newest ticked one would be
+      const units = [];
+      const pieces = new Map();
+      for (const item of items) {
+        const slug = workOf(item);
+        if (!slug) { units.push({ kind: "event", item }); continue; }
+        if (!pieces.has(slug)) {
+          const unit = { kind: "work", slug, performances: [] };
+          pieces.set(slug, unit);
+          units.push(unit);
+        }
+        pieces.get(slug).performances.unshift({ kind: "event", item }); // oldest first
+      }
       const opts = { private: $("pf-private").checked, photos: $("pf-photos").checked };
       const run = (pfRun += 1);
       const doc = $("pf-doc");
@@ -1227,13 +1298,18 @@
       $("pf-view").classList.remove("hidden");
       $("pf-view").scrollTop = 0;
       $("pf-print").disabled = true;
-      const loaded = await Promise.all(items.map((item) => pfLoad(item, opts.private)));
+      const loaded = await Promise.all(units.map(async (u) => (u.kind === "work"
+        ? { ...(await pfLoad(u, opts.private)), performances: await Promise.all(u.performances.map((p) => pfLoad(p, opts.private))) }
+        : pfLoad(u, opts.private))));
       if (run !== pfRun) return; // closed or opened again meanwhile
-      const toc = loaded.length > 1
-        ? `<ol class="pf-toc">${loaded.map(({ item }) =>
-          `<li><a href="#pf-${esc(item.id)}">${esc(item.title || item.event || item.id)}</a> <span class="pf-url">${esc(pfDate(item.date))}</span></li>`).join("")}</ol>`
+      const tocLine = (href, text, date) => `<a href="${href}">${esc(text)}</a>${date ? ` <span class="pf-url">${esc(date)}</span>` : ""}`;
+      const toc = units.length > 1 || (units[0] && units[0].kind === "work")
+        ? `<ol class="pf-toc">${loaded.map((u) => (u.kind === "work"
+          ? `<li>${tocLine(`#pf-work-${esc(u.slug)}`, u.docs.title || u.slug.replace(/-/g, " "), "")}<ol>${u.performances.map((p) =>
+            `<li>${tocLine(`#pf-${esc(p.item.id)}`, p.item.title || p.item.event || p.item.id, pfDate(p.item.date))}</li>`).join("")}</ol></li>`
+          : `<li>${tocLine(`#pf-${esc(u.item.id)}`, u.item.title || u.item.event || u.item.id, pfDate(u.item.date))}</li>`)).join("")}</ol>`
         : "";
-      doc.innerHTML = `<h1 contenteditable="true" spellcheck="false">${esc(pfHeading())}</h1>${toc}${loaded.map((e) => pfEntry(e, opts)).join("")}`;
+      doc.innerHTML = `<h1 contenteditable="true" spellcheck="false">${esc(pfHeading())}</h1>${toc}${loaded.map((u) => (u.kind === "work" ? pfPiece(u, opts) : pfEntry(u, opts))).join("")}`;
       $("pf-print").disabled = false;
     }
 
@@ -1754,9 +1830,43 @@
       newFiles.clear();
     }
 
-    async function openDocs(id) {
-      const item = staticItems.find((i) => i && i.id === id);
-      if (!item) return;
+    const INTRO_HINT = {
+      event: $("d-intro-hint").textContent,
+      work: "Shown on every performance's page, under the piece's text (\"the piece\"). What belongs to one night only goes in that entry's own documentation."
+    };
+
+    /** What the docs dialog edits: an entry's events/<id>/, or a piece's works/<slug>/ (shared by
+     *  every entry with "work": "<slug>"). */
+    function docTarget({ kind, key }) {
+      if (kind === "work") {
+        const performances = staticItems
+          .filter((i) => i && workOf(i) === key)
+          .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+        if (!performances.length) return null;
+        const where = performances.map((p) => [p.date, p.city].filter(Boolean).join(" ")).join(", ");
+        return {
+          kind, key, performances,
+          folder: `${WORKS_DIR}/${key}`,
+          privKey: workPrivateKey(key),
+          title: `${key}: the piece`,
+          sub: `shared by ${performances.length} performance(s): ${where} · ${WORKS_DIR}/${key}/`
+        };
+      }
+      const item = staticItems.find((i) => i && i.id === key);
+      if (!item) return null;
+      return {
+        kind, key, item,
+        folder: `${EVENTS_DIR}/${key}`,
+        privKey: key,
+        title: item.title || item.event || key,
+        sub: `${item.date}${item.venue || item.city ? ` · ${[item.venue, item.city].filter(Boolean).join(", ")}` : ""} · ${EVENTS_DIR}/${key}/`
+      };
+    }
+
+    async function openDocs(ref) {
+      const target = docTarget(ref);
+      if (!target) return;
+      const isWork = target.kind === "work";
       const token = getToken();
       if (!token) {
         $("gh-settings").open = true;
@@ -1768,8 +1878,10 @@
       docState = null;
       $("d-blocks").innerHTML = "";
       $("d-budget").innerHTML = "";
-      $("docs-title").textContent = item.title || item.event || id;
-      $("docs-sub").textContent = `${item.date}${item.venue || item.city ? ` · ${[item.venue, item.city].filter(Boolean).join(", ")}` : ""} · events/${id}/`;
+      $("docs-title").textContent = target.title;
+      $("docs-sub").textContent = target.sub;
+      $("d-piece").classList.toggle("hidden", !isWork);
+      $("d-intro-hint").textContent = INTRO_HINT[target.kind];
       $("docs-body").classList.add("hidden");
       $("docs-loading").classList.remove("hidden");
       $("docs-loading").textContent = "loading…";
@@ -1778,29 +1890,36 @@
       dlgDocs.scrollTop = 0;
 
       try {
-        const folder = `${EVENTS_DIR}/${id}`;
+        const folder = target.folder;
         const [listing, repo, privSnap] = await Promise.all([
           ghApi(token, "GET", `/contents/${encPath(folder)}?ref=${GH.branch}`).catch((e) => { if (e.status === 404) return []; throw e; }),
           repoBytes == null ? ghApi(token, "GET", "").catch(() => null) : Promise.resolve(null),
-          dbApi.get(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${id}`)).catch((e) => { console.warn("private notes:", e); return null; })
+          dbApi.get(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${target.privKey}`)).catch((e) => { console.warn("private notes:", e); return null; })
         ]);
         if (repo && Number.isFinite(repo.size)) repoBytes = repo.size * 1024;
         const existing = new Map((Array.isArray(listing) ? listing : [])
           .filter((f) => f.type === "file")
           .map((f) => [f.name, { size: f.size, url: f.download_url }]));
         let docsText = "";
-        let docs = normalizeDocs(null);
+        const normalize = isWork ? normalizeWork : normalizeDocs;
+        let docs = normalize(null);
         if (existing.has(DOCS_FILE)) {
           const file = await ghApi(token, "GET", `/contents/${encPath(`${folder}/${DOCS_FILE}`)}?ref=${GH.branch}`);
           docsText = b64decode(file.content);
-          docs = normalizeDocs(JSON.parse(docsText));
+          docs = normalize(JSON.parse(docsText));
         }
         const privRaw = privSnap ? privSnap.val() : null;
         const privNotes = privRaw && privRaw.notes
           ? (Array.isArray(privRaw.notes) ? privRaw.notes : Object.values(privRaw.notes)).filter(Boolean)
           : [];
-        docState = { id, item, existing, docsText, hadPrivate: privNotes.length > 0 };
+        docState = { target, existing, docsText, hadPrivate: privNotes.length > 0 };
 
+        if (isWork) {
+          $("d-piece-title").value = docs.title;
+          $("d-piece-title").placeholder = target.key.replace(/-/g, " ");
+          $("d-piece-abstract").value = docs.abstract;
+          if (docs.title) $("docs-title").textContent = `${docs.title}: the piece`;
+        }
         $("d-layout").value = docs.layout;
         $("d-intro").value = docs.intro;
         const all = [...docs.blocks];
@@ -1882,7 +2001,10 @@
       event.preventDefault();
       if (!docState) return;
       const token = getToken();
-      const { id, item } = docState;
+      const { target } = docState;
+      const id = target.key;
+      const item = target.item; // an entry; none for a piece
+      const isWork = target.kind === "work";
       const { blocks, removed, fresh, newBytes } = sizeInfo();
 
       for (const { b, div } of blocks) {
@@ -1903,9 +2025,17 @@
         else publicBlocks.push(b);
       });
       const intro = $("d-intro").value.trim();
-      const empty = !publicBlocks.length && !intro;
-      const docsText = `${JSON.stringify({ layout: $("d-layout").value, ...(intro ? { intro } : {}), blocks: publicBlocks }, null, 2)}\n`;
-      const folder = `${EVENTS_DIR}/${id}`;
+      const pieceTitle = isWork ? $("d-piece-title").value.trim() : "";
+      const pieceAbstract = isWork ? $("d-piece-abstract").value.trim() : "";
+      const empty = !publicBlocks.length && !intro && !pieceTitle && !pieceAbstract;
+      const docsText = `${JSON.stringify({
+        ...(pieceTitle ? { title: pieceTitle } : {}),
+        ...(pieceAbstract ? { abstract: pieceAbstract } : {}),
+        layout: $("d-layout").value,
+        ...(intro ? { intro } : {}),
+        blocks: publicBlocks
+      }, null, 2)}\n`;
+      const folder = target.folder;
 
       const files = [];
       if (empty) {
@@ -1915,7 +2045,7 @@
         for (const nf of fresh) files.push({ path: `${folder}/${nf.name}`, blob: nf.blob });
         for (const name of removed) files.push({ path: `${folder}/${name}`, remove: true });
       }
-      const flagChange = (item.docs === true) === empty;
+      const flagChange = !isWork && (item.docs === true) === empty; // a piece needs no flag: "work" links it
       const privateChanged = privateNotes.length > 0 || docState.hadPrivate;
       if (!files.length && !flagChange && !privateChanged) { setStatus("Nothing changed."); return; }
 
@@ -1937,15 +2067,17 @@
       try {
         let commitUrl = null;
         if (files.length || flagChange) {
-          const message = `events: ${empty ? "remove documentation of" : "documentation for"} ${item.date} ${item.title || item.event || id}\n\n`
+          const message = (isWork
+            ? `works: ${empty ? "remove documentation of" : "documentation for"} the piece ${pieceTitle || id}\n\n`
+            : `events: ${empty ? "remove documentation of" : "documentation for"} ${item.date} ${item.title || item.event || id}\n\n`)
             + [fresh.length ? `${fresh.length} new file(s)` : "", removing.length ? `${removing.length} removed` : "", `${publicBlocks.length} block(s)`].filter(Boolean).join(", ");
-          commitUrl = await commitFiles(token, message, files, (text) => setDocsFlagInText(text, id, !empty));
+          commitUrl = await commitFiles(token, message, files, isWork ? null : (text) => setDocsFlagInText(text, id, !empty));
         }
         if (privateChanged) {
-          await dbApi.set(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${id}`),
+          await dbApi.set(dbApi.ref(db, `${PRIVATE_DOCS_PATH}/${target.privKey}`),
             privateNotes.length ? { notes: privateNotes, updatedAt: dbApi.serverTimestamp() } : null);
         }
-        if (empty) delete item.docs; else item.docs = true;
+        if (!isWork) { if (empty) delete item.docs; else item.docs = true; }
         dropNewFiles();
         dlgDocs.close();
         renderLists();
@@ -1953,7 +2085,7 @@
           "ok", true, commitUrl ? { href: commitUrl, text: "see commit" } : null);
         if (!empty) {
           const a = document.createElement("a");
-          a.href = `../event.html?e=${encodeURIComponent(id)}`;
+          a.href = `../event.html?e=${encodeURIComponent(isWork ? target.performances[0].id : id)}`;
           a.target = "_blank";
           a.rel = "noopener";
           a.textContent = "open the page";
@@ -1980,7 +2112,7 @@
       $(id).innerHTML = values.map((x) => `<option value="${esc(x)}"></option>`).join("");
     };
     fill("dl-event", "event"); fill("dl-type", "type"); fill("dl-format", "format");
-    fill("dl-venue", "venue"); fill("dl-city", "city"); fill("dl-country", "country");
+    fill("dl-venue", "venue"); fill("dl-city", "city"); fill("dl-country", "country"); fill("dl-work", "work");
     renderLists();
     $("btn-new").onclick = () => openForm({ country: "Czech Republic" }, null);
   </script>
