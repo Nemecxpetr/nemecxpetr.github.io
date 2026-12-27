@@ -92,7 +92,7 @@ function checkFolder(dir, rel) {
     err(`${rel}/docs.json: no "blocks" list`);
     return folderBytes;
   }
-  if (!blocks.length && !(docs && docs.intro)) warn(`${rel}/docs.json: empty`);
+  if (!blocks.length && !(docs && (docs.intro || docs.abstract))) warn(`${rel}/docs.json: empty`); // a piece's abstract counts
   const used = new Set(["docs.json"]);
   const sounds = new Set();
   blocks.forEach((b, i) => {
