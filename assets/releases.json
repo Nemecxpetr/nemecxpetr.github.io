@@ -104,6 +104,7 @@
   },
   {
     "id": "2026-11-19-emotionally-overwhelmed-entities",
+    "portfolio": true,
     "docs": true,
     "date": "2026-11-19",
     "dateEnd": null,
@@ -129,6 +130,7 @@
   },
   {
     "id": "2026-11-07-sonda-trychtyr-co-labs",
+    "portfolio": true,
     "date": "2026-11-07",
     "title": "",
     "event": "SONDA - TRYCHTÝŘ (CO.LABS)",
@@ -272,7 +274,6 @@
   },
   {
     "id": "2026-07-03-insects-listening-session",
-    "portfolio": true,
     "date": "2026-07-03",
     "dateEnd": null,
     "title": "Insects Listening Session",
