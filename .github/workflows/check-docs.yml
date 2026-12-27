@@ -8,6 +8,7 @@ on:
     paths:
       - "assets/releases.json"
       - "events/**"
+      - "works/**"
       - "tools/check-docs.mjs"
   workflow_dispatch:
 
